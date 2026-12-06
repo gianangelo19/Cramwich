@@ -1,0 +1,290 @@
+{
+  "note": "unreal_cm assumes the default FBX import (Y is flipped, meters -> cm)",
+  "markers": [
+    {
+      "name": "LUNCHBOX_01",
+      "blender_m": [
+        -21.0,
+        19.5,
+        6.0
+      ],
+      "yaw_deg": 0,
+      "note": "On the crisper lid: climb the cheese ramp or the cracker stairs",
+      "unreal_cm": [
+        -2100.0,
+        -1950.0,
+        600.0
+      ]
+    },
+    {
+      "name": "LUNCHBOX_02",
+      "blender_m": [
+        19.763,
+        20.289,
+        4.2
+      ],
+      "yaw_deg": -6,
+      "note": "On top of the milk carton: butter, eggs, cheddar, then jump",
+      "unreal_cm": [
+        1976.3,
+        -2028.9,
+        420.0
+      ]
+    },
+    {
+      "name": "LUNCHBOX_03",
+      "blender_m": [
+        12.0,
+        -26.4,
+        4.7
+      ],
+      "yaw_deg": 180,
+      "note": "Inside the door bin: green-lit by the jello pad below it",
+      "unreal_cm": [
+        1200.0,
+        2640.0,
+        470.0
+      ]
+    },
+    {
+      "name": "LUNCHBOX_04",
+      "blender_m": [
+        -24.875,
+        -12.431,
+        0.95
+      ],
+      "yaw_deg": 105.0,
+      "note": "Deep in the jam jar: sticky floor, slow way in",
+      "unreal_cm": [
+        -2487.5,
+        1243.1,
+        95.0
+      ]
+    },
+    {
+      "name": "PLAYER_START",
+      "blender_m": [
+        -2.0,
+        -9.0,
+        0.05
+      ],
+      "yaw_deg": -20,
+      "note": "Toast spawns here, facing the crisper",
+      "unreal_cm": [
+        -200.0,
+        900.0,
+        5.0
+      ]
+    },
+    {
+      "name": "SPAWN_PickleJar",
+      "blender_m": [
+        -27.5,
+        -1.5,
+        0.05
+      ],
+      "yaw_deg": -90,
+      "note": "Pickle runners pour out of the jar",
+      "unreal_cm": [
+        -2750.0,
+        150.0,
+        5.0
+      ]
+    },
+    {
+      "name": "SPAWN_SodaPack",
+      "blender_m": [
+        28.0,
+        4.2,
+        0.05
+      ],
+      "yaw_deg": 90,
+      "note": "Soda Can brutes step out of the six-pack",
+      "unreal_cm": [
+        2800.0,
+        -420.0,
+        5.0
+      ]
+    },
+    {
+      "name": "SPAWN_Corner_FrontLeft",
+      "blender_m": [
+        -30.0,
+        -18.0,
+        1.0
+      ],
+      "yaw_deg": -45,
+      "note": "Wave spawn (behind the broccoli grove)",
+      "unreal_cm": [
+        -3000.0,
+        1800.0,
+        100.0
+      ]
+    },
+    {
+      "name": "SPAWN_Corner_FrontRight",
+      "blender_m": [
+        30.0,
+        -25.0,
+        1.2
+      ],
+      "yaw_deg": 45,
+      "note": "Wave spawn (ice field)",
+      "unreal_cm": [
+        3000.0,
+        2500.0,
+        120.0
+      ]
+    },
+    {
+      "name": "SPAWN_Corner_BackRight",
+      "blender_m": [
+        32.0,
+        25.0,
+        0.6
+      ],
+      "yaw_deg": 135,
+      "note": "Wave spawn (behind the milk carton)",
+      "unreal_cm": [
+        3200.0,
+        -2500.0,
+        60.0
+      ]
+    },
+    {
+      "name": "SPAWN_UnderCrisper",
+      "blender_m": [
+        -6.5,
+        15.5,
+        0.05
+      ],
+      "yaw_deg": -135,
+      "note": "Wave spawn (beside the crisper)",
+      "unreal_cm": [
+        -650.0,
+        -1550.0,
+        5.0
+      ]
+    },
+    {
+      "name": "BOUNCE_Red",
+      "blender_m": [
+        -17.0,
+        6.0,
+        1.6
+      ],
+      "yaw_deg": 0,
+      "note": "Launches onto the crisper lid (~7 m)",
+      "unreal_cm": [
+        -1700.0,
+        -600.0,
+        160.0
+      ]
+    },
+    {
+      "name": "BOUNCE_Green",
+      "blender_m": [
+        25.0,
+        12.5,
+        1.6
+      ],
+      "yaw_deg": 0,
+      "note": "Launches onto the milk carton (~5 m)",
+      "unreal_cm": [
+        2500.0,
+        -1250.0,
+        160.0
+      ]
+    },
+    {
+      "name": "BOUNCE_Orange",
+      "blender_m": [
+        0.0,
+        -19.5,
+        1.6
+      ],
+      "yaw_deg": 0,
+      "note": "Launches into the door bin (~6 m)",
+      "unreal_cm": [
+        0.0,
+        1950.0,
+        160.0
+      ]
+    },
+    {
+      "name": "NPC_DeliRat",
+      "blender_m": [
+        1.0,
+        23.4,
+        0.6
+      ],
+      "yaw_deg": 180,
+      "note": "Rat in a paper hat runs the Deli Counter here",
+      "unreal_cm": [
+        100.0,
+        -2340.0,
+        60.0
+      ]
+    },
+    {
+      "name": "ZONE_Slow_Jam",
+      "blender_m": [
+        -17.5,
+        -10.5,
+        0.0
+      ],
+      "yaw_deg": 0,
+      "note": "Sticky: slow movement",
+      "unreal_cm": [
+        -1750.0,
+        1050.0,
+        0.0
+      ]
+    },
+    {
+      "name": "ZONE_Slip_Milk",
+      "blender_m": [
+        6.0,
+        -2.5,
+        0.0
+      ],
+      "yaw_deg": 0,
+      "note": "Slippery: low friction",
+      "unreal_cm": [
+        600.0,
+        250.0,
+        0.0
+      ]
+    },
+    {
+      "name": "ZONE_Slip_Yolk",
+      "blender_m": [
+        6.0,
+        4.4,
+        0.0
+      ],
+      "yaw_deg": 0,
+      "note": "Slippery: low friction",
+      "unreal_cm": [
+        600.0,
+        -440.0,
+        0.0
+      ]
+    },
+    {
+      "name": "ZONE_Slip_Fizz",
+      "blender_m": [
+        25.6,
+        8.6,
+        0.0
+      ],
+      "yaw_deg": 0,
+      "note": "Slippery: low friction",
+      "unreal_cm": [
+        2560.0,
+        -860.0,
+        0.0
+      ]
+    }
+  ]
+}

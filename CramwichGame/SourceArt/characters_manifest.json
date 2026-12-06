@@ -1,0 +1,355 @@
+{
+ "Toast": {
+  "file": "../../assets/characters/toast/Toast.blend",
+  "materials": {
+   "M_BreadCrumb": {
+    "texture": "../../assets/characters/toast/textures/T_BreadCrumb.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_BreadCrust": {
+    "texture": "../../assets/characters/toast/textures/T_BreadCrust.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_EyeWhite": {
+    "texture": "../../assets/characters/toast/textures/T_EyeWhite.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Pupil": {
+    "texture": "../../assets/characters/toast/textures/T_Pupil.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Mouth": {
+    "texture": "../../assets/characters/toast/textures/T_Mouth.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Limb": {
+    "texture": "../../assets/characters/toast/textures/T_Limb.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Toothpick": {
+    "texture": "../../assets/characters/toast/textures/T_Toothpick.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Flag": {
+    "texture": "../../assets/characters/toast/textures/T_Flag.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SK_Toast"
+  ]
+ },
+ "Pickle": {
+  "file": "../../assets/characters/pickle/Pickle.blend",
+  "materials": {
+   "M_PickleSkin": {
+    "texture": "../../assets/characters/pickle/textures/T_PickleSkin.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_PickleWart": {
+    "texture": "../../assets/characters/pickle/textures/T_PickleWart.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_EyeWhite": {
+    "texture": "../../assets/characters/pickle/textures/T_EyeWhite.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Pupil": {
+    "texture": "../../assets/characters/pickle/textures/T_Pupil.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_PickleBrow": {
+    "texture": "../../assets/characters/pickle/textures/T_PickleBrow.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_PickleMouth": {
+    "texture": "../../assets/characters/pickle/textures/T_PickleMouth.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Tooth": {
+    "texture": "../../assets/characters/pickle/textures/T_Tooth.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_PickleLimb": {
+    "texture": "../../assets/characters/pickle/textures/T_PickleLimb.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SK_Pickle"
+  ]
+ },
+ "SodaCan": {
+  "file": "../../assets/characters/soda_can/SodaCan.blend",
+  "materials": {
+   "M_CanBody": {
+    "texture": "../../assets/characters/soda_can/textures/T_CanBody.png",
+    "rough": 0.55,
+    "metal": 0.25,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_CanMetal": {
+    "texture": "../../assets/characters/soda_can/textures/T_CanMetal.png",
+    "rough": 0.5,
+    "metal": 0.4,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_CanDark": {
+    "texture": "../../assets/characters/soda_can/textures/T_CanDark.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_EyeWhite": {
+    "texture": "../../assets/characters/soda_can/textures/T_EyeWhite.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Pupil": {
+    "texture": "../../assets/characters/soda_can/textures/T_Pupil.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_CanArm": {
+    "texture": "../../assets/characters/soda_can/textures/T_CanArm.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SK_SodaCan"
+  ]
+ },
+ "ClubSandwich": {
+  "file": "../../assets/characters/club_sandwich/ClubSandwich.blend",
+  "materials": {
+   "M_BreadCrumb": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_BreadCrumb.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_BreadCrust": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_BreadCrust.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Lettuce": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Lettuce.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Tomato": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Tomato.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Cheese": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Cheese.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_EyeWhite": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_EyeWhite.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Pupil": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Pupil.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Mouth": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Mouth.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Limb": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Limb.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Toothpick": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Toothpick.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   },
+   "M_Flag": {
+    "texture": "../../assets/characters/club_sandwich/textures/T_Flag.png",
+    "rough": 0.85,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SK_ClubSandwich"
+  ]
+ },
+ "SM_Filling_Butter": {
+  "file": "../../assets/characters/fillings/butter/SM_Filling_Butter.blend",
+  "materials": {
+   "M_Butter": {
+    "texture": "../../assets/characters/fillings/butter/textures/T_Butter.png",
+    "rough": 0.3,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Butter"
+  ]
+ },
+ "SM_Filling_Cheese": {
+  "file": "../../assets/characters/fillings/cheese/SM_Filling_Cheese.blend",
+  "materials": {
+   "M_Cheese": {
+    "texture": "../../assets/characters/fillings/cheese/textures/T_Cheese.png",
+    "rough": 0.8,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Cheese"
+  ]
+ },
+ "SM_Filling_Ham": {
+  "file": "../../assets/characters/fillings/ham/SM_Filling_Ham.blend",
+  "materials": {
+   "M_Ham": {
+    "texture": "../../assets/characters/fillings/ham/textures/T_Ham.png",
+    "rough": 0.8,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Ham"
+  ]
+ },
+ "SM_Filling_Lettuce": {
+  "file": "../../assets/characters/fillings/lettuce/SM_Filling_Lettuce.blend",
+  "materials": {
+   "M_Lettuce": {
+    "texture": "../../assets/characters/fillings/lettuce/textures/T_Lettuce.png",
+    "rough": 0.8,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Lettuce"
+  ]
+ },
+ "SM_Filling_Pickle": {
+  "file": "../../assets/characters/fillings/pickle/SM_Filling_Pickle.blend",
+  "materials": {
+   "M_PickleChip": {
+    "texture": "../../assets/characters/fillings/pickle/textures/T_PickleChip.png",
+    "rough": 0.8,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Pickle"
+  ]
+ },
+ "SM_Filling_Tomato": {
+  "file": "../../assets/characters/fillings/tomato/SM_Filling_Tomato.blend",
+  "materials": {
+   "M_Tomato": {
+    "texture": "../../assets/characters/fillings/tomato/textures/T_Tomato.png",
+    "rough": 0.8,
+    "metal": 0.0,
+    "emit": 0.0,
+    "alpha": 1.0
+   }
+  },
+  "meshes": [
+   "SM_Filling_Tomato"
+  ]
+ }
+}

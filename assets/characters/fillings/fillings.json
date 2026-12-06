@@ -1,0 +1,44 @@
+[
+  {
+    "name": "Lettuce",
+    "mesh": "SM_Filling_Lettuce",
+    "thickness_m": 0.04,
+    "thickness_cm": 4.0,
+    "tris": 220
+  },
+  {
+    "name": "Tomato",
+    "mesh": "SM_Filling_Tomato",
+    "thickness_m": 0.055,
+    "thickness_cm": 5.5,
+    "tris": 108
+  },
+  {
+    "name": "Cheese",
+    "mesh": "SM_Filling_Cheese",
+    "thickness_m": 0.025,
+    "thickness_cm": 2.5,
+    "tris": 96
+  },
+  {
+    "name": "Pickle",
+    "mesh": "SM_Filling_Pickle",
+    "thickness_m": 0.035,
+    "thickness_cm": 3.5,
+    "tris": 220
+  },
+  {
+    "name": "Ham",
+    "mesh": "SM_Filling_Ham",
+    "thickness_m": 0.03,
+    "thickness_cm": 3.0,
+    "tris": 156
+  },
+  {
+    "name": "Butter",
+    "mesh": "SM_Filling_Butter",
+    "thickness_m": 0.022,
+    "thickness_cm": 2.2,
+    "tris": 192
+  }
+]

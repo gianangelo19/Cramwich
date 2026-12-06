@@ -1,0 +1,23 @@
+# Unreal Engine build output and caches: rebuilt on every machine, never committed.
+# Intermediate alone holds a 349 MB precompiled header, over GitHub's 100 MB file limit.
+CramwichGame/Binaries/
+CramwichGame/Intermediate/
+CramwichGame/Saved/
+CramwichGame/DerivedDataCache/
+CramwichGame/Build/
+CramwichGame/Plugins/*/Binaries/
+CramwichGame/Plugins/*/Intermediate/
+
+# IDE project files Unreal generates
+CramwichGame/*.xcworkspace
+CramwichGame/*.code-workspace
+CramwichGame/.vscode/
+CramwichGame/.idea/
+CramwichGame/.vs/
+
+# Python caches from Tools/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

@@ -1,0 +1,1684 @@
+{
+ "props": [
+  {
+   "name": "SM_Bottle_HotSauce",
+   "fbx": "meshes/SM_Bottle_HotSauce.fbx",
+   "materials": [
+    "M_HotSauce",
+    "M_CapGold"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Bottle_Juice",
+   "fbx": "meshes/SM_Bottle_Juice.fbx",
+   "materials": [
+    "M_Juice",
+    "M_CapRed"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Bottle_Ketchup_01",
+   "fbx": "meshes/SM_Bottle_Ketchup_01.fbx",
+   "materials": [
+    "M_Ketchup",
+    "M_CapWhite"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Bottle_Ketchup_02",
+   "fbx": "meshes/SM_Bottle_Ketchup_02.fbx",
+   "materials": [
+    "M_Ketchup",
+    "M_CapWhite"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Bottle_Mustard",
+   "fbx": "meshes/SM_Bottle_Mustard.fbx",
+   "materials": [
+    "M_Mustard",
+    "M_CapRed"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_BottleCap_Blue",
+   "fbx": "meshes/SM_BottleCap_Blue.fbx",
+   "materials": [
+    "M_CapBlue"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_BottleCap_Gold",
+   "fbx": "meshes/SM_BottleCap_Gold.fbx",
+   "materials": [
+    "M_CapGold"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_A_01",
+   "fbx": "meshes/SM_Broccoli_A_01.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_A_02",
+   "fbx": "meshes/SM_Broccoli_A_02.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_A_03",
+   "fbx": "meshes/SM_Broccoli_A_03.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_B_01",
+   "fbx": "meshes/SM_Broccoli_B_01.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_B_02",
+   "fbx": "meshes/SM_Broccoli_B_02.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_B_03",
+   "fbx": "meshes/SM_Broccoli_B_03.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_B_04",
+   "fbx": "meshes/SM_Broccoli_B_04.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_C_01",
+   "fbx": "meshes/SM_Broccoli_C_01.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_C_02",
+   "fbx": "meshes/SM_Broccoli_C_02.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Broccoli_C_03",
+   "fbx": "meshes/SM_Broccoli_C_03.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Broccoli"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_ButterStick",
+   "fbx": "meshes/SM_ButterStick.fbx",
+   "materials": [
+    "M_ButterWrap",
+    "M_Butter"
+   ],
+   "collection": "Milk_Climb",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_CarrotLog",
+   "fbx": "meshes/SM_CarrotLog.fbx",
+   "materials": [
+    "M_Carrot",
+    "M_Stem"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_CheddarBlock",
+   "fbx": "meshes/SM_CheddarBlock.fbx",
+   "materials": [
+    "M_Cheddar",
+    "M_Cheese"
+   ],
+   "collection": "Milk_Climb",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_CheeseWedge_Ramp",
+   "fbx": "meshes/SM_CheeseWedge_Ramp.fbx",
+   "materials": [
+    "M_Cheese",
+    "M_CheeseRind",
+    "M_CheeseHole"
+   ],
+   "collection": "Crisper",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Chopsticks",
+   "fbx": "meshes/SM_Chopsticks.fbx",
+   "materials": [
+    "M_Toothpick"
+   ],
+   "collection": "Leftovers",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Cookie",
+   "fbx": "meshes/SM_Cookie.fbx",
+   "materials": [
+    "M_Cookie",
+    "M_Choc"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_CrackedEgg",
+   "fbx": "meshes/SM_CrackedEgg.fbx",
+   "materials": [
+    "M_Egg",
+    "M_EggWhite",
+    "M_Yolk"
+   ],
+   "collection": "Milk_Climb",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_CrackerStairs",
+   "fbx": "meshes/SM_CrackerStairs.fbx",
+   "materials": [
+    "M_Cracker"
+   ],
+   "collection": "Crisper",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Crisper_Drawer",
+   "fbx": "meshes/SM_Crisper_Drawer.fbx",
+   "materials": [
+    "M_CrisperPlastic",
+    "M_Trim",
+    "M_Stem"
+   ],
+   "collection": "Crisper",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Crisper_Lid",
+   "fbx": "meshes/SM_Crisper_Lid.fbx",
+   "materials": [
+    "M_Glass"
+   ],
+   "collection": "Crisper",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Crisper_Veg",
+   "fbx": "meshes/SM_Crisper_Veg.fbx",
+   "materials": [
+    "M_Lettuce",
+    "M_Carrot",
+    "M_Stem",
+    "M_Tomato",
+    "M_Cucumber"
+   ],
+   "collection": "Crisper",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_DeliCounter",
+   "fbx": "meshes/SM_DeliCounter.fbx",
+   "materials": [
+    "M_Wood",
+    "M_Cardboard",
+    "M_Awning",
+    "M_DeliSign",
+    "M_ChefHat",
+    "M_Brass",
+    "M_Toothpick",
+    "M_Ketchup",
+    "M_Mustard",
+    "M_Juice"
+   ],
+   "collection": "Deli_Counter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_DoorBin_High",
+   "fbx": "meshes/SM_DoorBin_High.fbx",
+   "materials": [
+    "M_BinPlastic",
+    "M_Trim",
+    "M_Egg",
+    "M_Yogurt",
+    "M_Butter"
+   ],
+   "collection": "Fridge_Door",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_DoorBin_Low",
+   "fbx": "meshes/SM_DoorBin_Low.fbx",
+   "materials": [
+    "M_BinPlastic",
+    "M_Trim"
+   ],
+   "collection": "Door_Bins",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_EggCarton",
+   "fbx": "meshes/SM_EggCarton.fbx",
+   "materials": [
+    "M_EggCarton",
+    "M_Egg",
+    "M_Handle"
+   ],
+   "collection": "Milk_Climb",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Floor_Terrain",
+   "fbx": "meshes/SM_Floor_Terrain.fbx",
+   "materials": [
+    "M_FridgeFloor",
+    "M_Frost"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Fridge_Door",
+   "fbx": "meshes/SM_Fridge_Door.fbx",
+   "materials": [
+    "M_FridgeWall",
+    "M_Rubber",
+    "M_Trim"
+   ],
+   "collection": "Fridge_Door",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Fridge_ShelfRails",
+   "fbx": "meshes/SM_Fridge_ShelfRails.fbx",
+   "materials": [
+    "M_ShelfRail"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Fridge_Vent",
+   "fbx": "meshes/SM_Fridge_Vent.fbx",
+   "materials": [
+    "M_VentDark",
+    "M_Trim"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": false,
+   "hidden": false
+  },
+  {
+   "name": "SM_Fridge_Walls",
+   "fbx": "meshes/SM_Fridge_Walls.fbx",
+   "materials": [
+    "M_FridgeWall",
+    "M_Trim"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_FridgeLamp",
+   "fbx": "meshes/SM_FridgeLamp.fbx",
+   "materials": [
+    "M_Trim",
+    "M_Lamp"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": false,
+   "hidden": false
+  },
+  {
+   "name": "SM_FrozenPeas",
+   "fbx": "meshes/SM_FrozenPeas.fbx",
+   "materials": [
+    "M_Pea"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_GlassShelf",
+   "fbx": "meshes/SM_GlassShelf.fbx",
+   "materials": [
+    "M_Glass",
+    "M_Trim"
+   ],
+   "collection": "Ceiling",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Grapes",
+   "fbx": "meshes/SM_Grapes.fbx",
+   "materials": [
+    "M_Stem",
+    "M_Grape"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_A_01",
+   "fbx": "meshes/SM_IceCube_A_01.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_A_02",
+   "fbx": "meshes/SM_IceCube_A_02.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_A_03",
+   "fbx": "meshes/SM_IceCube_A_03.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_A_04",
+   "fbx": "meshes/SM_IceCube_A_04.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_A_05",
+   "fbx": "meshes/SM_IceCube_A_05.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_B_01",
+   "fbx": "meshes/SM_IceCube_B_01.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_B_02",
+   "fbx": "meshes/SM_IceCube_B_02.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_B_03",
+   "fbx": "meshes/SM_IceCube_B_03.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_B_04",
+   "fbx": "meshes/SM_IceCube_B_04.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_B_05",
+   "fbx": "meshes/SM_IceCube_B_05.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_C_01",
+   "fbx": "meshes/SM_IceCube_C_01.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_C_02",
+   "fbx": "meshes/SM_IceCube_C_02.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_C_03",
+   "fbx": "meshes/SM_IceCube_C_03.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_IceCube_C_04",
+   "fbx": "meshes/SM_IceCube_C_04.fbx",
+   "materials": [
+    "M_Ice"
+   ],
+   "collection": "Ice_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_JamJar_Lid",
+   "fbx": "meshes/SM_JamJar_Lid.fbx",
+   "materials": [
+    "M_Brass",
+    "M_Gingham"
+   ],
+   "collection": "Jam_Tunnel",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_JamJar_Tunnel",
+   "fbx": "meshes/SM_JamJar_Tunnel.fbx",
+   "materials": [
+    "M_JarGlass",
+    "M_JamLabel",
+    "M_Jam"
+   ],
+   "collection": "Jam_Tunnel",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_JelloPad_Green",
+   "fbx": "meshes/SM_JelloPad_Green.fbx",
+   "materials": [
+    "M_JelloGreen",
+    "M_Plate"
+   ],
+   "collection": "Bounce_Pads",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_JelloPad_Orange",
+   "fbx": "meshes/SM_JelloPad_Orange.fbx",
+   "materials": [
+    "M_JelloOrange",
+    "M_Plate"
+   ],
+   "collection": "Bounce_Pads",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_JelloPad_Red",
+   "fbx": "meshes/SM_JelloPad_Red.fbx",
+   "materials": [
+    "M_Jello",
+    "M_Plate"
+   ],
+   "collection": "Bounce_Pads",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_A_01",
+   "fbx": "meshes/SM_LettuceBush_A_01.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_A_02",
+   "fbx": "meshes/SM_LettuceBush_A_02.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_A_03",
+   "fbx": "meshes/SM_LettuceBush_A_03.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_A_04",
+   "fbx": "meshes/SM_LettuceBush_A_04.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_B_01",
+   "fbx": "meshes/SM_LettuceBush_B_01.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_B_02",
+   "fbx": "meshes/SM_LettuceBush_B_02.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_B_03",
+   "fbx": "meshes/SM_LettuceBush_B_03.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_LettuceBush_B_04",
+   "fbx": "meshes/SM_LettuceBush_B_04.fbx",
+   "materials": [
+    "M_Lettuce"
+   ],
+   "collection": "Veg_Scatter",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_MilkCarton",
+   "fbx": "meshes/SM_MilkCarton.fbx",
+   "materials": [
+    "M_MilkLabel",
+    "M_MilkPlain",
+    "M_MilkCap"
+   ],
+   "collection": "Milk_Climb",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_PickleJar_Lid",
+   "fbx": "meshes/SM_PickleJar_Lid.fbx",
+   "materials": [
+    "M_JarLid",
+    "M_Metal"
+   ],
+   "collection": "Enemy_Spawners",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_PickleJar_Spawner",
+   "fbx": "meshes/SM_PickleJar_Spawner.fbx",
+   "materials": [
+    "M_JarGlass",
+    "M_Brine",
+    "M_Pickle"
+   ],
+   "collection": "Enemy_Spawners",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Pickles_Spilled",
+   "fbx": "meshes/SM_Pickles_Spilled.fbx",
+   "materials": [
+    "M_Pickle",
+    "M_Brine"
+   ],
+   "collection": "Enemy_Spawners",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_PizzaSlice_Ramp",
+   "fbx": "meshes/SM_PizzaSlice_Ramp.fbx",
+   "materials": [
+    "M_PizzaTop",
+    "M_Crust",
+    "M_Pepperoni"
+   ],
+   "collection": "Leftovers",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_SodaCan_Tipped",
+   "fbx": "meshes/SM_SodaCan_Tipped.fbx",
+   "materials": [
+    "M_SodaCan",
+    "M_CanTop",
+    "M_FizzSpill"
+   ],
+   "collection": "Enemy_Spawners",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_SodaPack_Spawner",
+   "fbx": "meshes/SM_SodaPack_Spawner.fbx",
+   "materials": [
+    "M_RingPlastic",
+    "M_SodaCan",
+    "M_CanTop"
+   ],
+   "collection": "Enemy_Spawners",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Spill_Jam",
+   "fbx": "meshes/SM_Spill_Jam.fbx",
+   "materials": [
+    "M_Jam"
+   ],
+   "collection": "Jam_Tunnel",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_Spill_Milk",
+   "fbx": "meshes/SM_Spill_Milk.fbx",
+   "materials": [
+    "M_MilkSpill"
+   ],
+   "collection": "Props_Small",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_TakeoutBox",
+   "fbx": "meshes/SM_TakeoutBox.fbx",
+   "materials": [
+    "M_Takeout",
+    "M_Noodles",
+    "M_Metal"
+   ],
+   "collection": "Leftovers",
+   "collision": true,
+   "hidden": false
+  },
+  {
+   "name": "SM_TempDial",
+   "fbx": "meshes/SM_TempDial.fbx",
+   "materials": [
+    "M_Trim",
+    "M_Dial",
+    "M_VentDark"
+   ],
+   "collection": "Fridge_Shell",
+   "collision": false,
+   "hidden": false
+  },
+  {
+   "name": "SM_UpperShelf_Groceries",
+   "fbx": "meshes/SM_UpperShelf_Groceries.fbx",
+   "materials": [
+    "M_Yogurt",
+    "M_Trim",
+    "M_Takeout",
+    "M_JarGlass",
+    "M_CapRed",
+    "M_Juice"
+   ],
+   "collection": "Ceiling",
+   "collision": false,
+   "hidden": false
+  }
+ ],
+ "materials": {
+  "M_Awning": {
+   "texture": "T_Awning.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_BinPlastic": {
+   "texture": "T_BinPlastic.png",
+   "rough": 0.2,
+   "metal": 0.0,
+   "alpha": 0.55,
+   "emit": 0.0
+  },
+  "M_Brass": {
+   "texture": "T_Brass.png",
+   "rough": 0.3,
+   "metal": 0.9,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Brine": {
+   "texture": "T_Brine.png",
+   "rough": 0.1,
+   "metal": 0.0,
+   "alpha": 0.55,
+   "emit": 0.0
+  },
+  "M_Broccoli": {
+   "texture": "T_Broccoli.png",
+   "rough": 0.95,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Butter": {
+   "texture": "T_Butter.png",
+   "rough": 0.45,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_ButterWrap": {
+   "texture": "T_ButterWrap.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CanTop": {
+   "texture": "T_CanTop.png",
+   "rough": 0.25,
+   "metal": 0.9,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapBlue": {
+   "texture": "T_CapBlue.png",
+   "rough": 0.3,
+   "metal": 0.6,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapGold": {
+   "texture": "T_CapGold.png",
+   "rough": 0.3,
+   "metal": 0.6,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapRed": {
+   "texture": "T_CapRed.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapWhite": {
+   "texture": "T_CapWhite.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cardboard": {
+   "texture": "T_Cardboard.png",
+   "rough": 0.95,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Carrot": {
+   "texture": "T_Carrot.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cheddar": {
+   "texture": "T_Cheddar.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cheese": {
+   "texture": "T_Cheese.png",
+   "rough": 0.55,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CheeseHole": {
+   "texture": "T_CheeseHole.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CheeseRind": {
+   "texture": "T_CheeseRind.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_ChefHat": {
+   "texture": "T_ChefHat.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_ChestGlow": {
+   "texture": "T_ChestGlow.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 3.0
+  },
+  "M_Choc": {
+   "texture": "T_Choc.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cookie": {
+   "texture": "T_Cookie.png",
+   "rough": 0.9,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cracker": {
+   "texture": "T_Cracker.png",
+   "rough": 0.9,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CrisperPlastic": {
+   "texture": "T_CrisperPlastic.png",
+   "rough": 0.2,
+   "metal": 0.0,
+   "alpha": 0.48,
+   "emit": 0.0
+  },
+  "M_Crust": {
+   "texture": "T_Crust.png",
+   "rough": 0.9,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Cucumber": {
+   "texture": "T_Cucumber.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_DeliSign": {
+   "texture": "T_DeliSign.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Dial": {
+   "texture": "T_Dial.png",
+   "rough": 0.35,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Egg": {
+   "texture": "T_Egg.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_EggCarton": {
+   "texture": "T_EggCarton.png",
+   "rough": 1.0,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_EggWhite": {
+   "texture": "T_EggWhite.png",
+   "rough": 0.08,
+   "metal": 0.0,
+   "alpha": 0.85,
+   "emit": 0.0
+  },
+  "M_FizzSpill": {
+   "texture": "T_FizzSpill.png",
+   "rough": 0.08,
+   "metal": 0.0,
+   "alpha": 0.9,
+   "emit": 0.0
+  },
+  "M_FridgeFloor": {
+   "texture": "T_FridgeFloor.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_FridgeWall": {
+   "texture": "T_FridgeWall.png",
+   "rough": 0.45,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Frost": {
+   "texture": "T_Frost.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Gingham": {
+   "texture": "T_Gingham.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Glass": {
+   "texture": "T_Glass.png",
+   "rough": 0.08,
+   "metal": 0.0,
+   "alpha": 0.3,
+   "emit": 0.0
+  },
+  "M_Gold": {
+   "texture": "T_Gold.png",
+   "rough": 0.25,
+   "metal": 0.9,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Grape": {
+   "texture": "T_Grape.png",
+   "rough": 0.3,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Handle": {
+   "texture": "T_Handle.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_HotSauce": {
+   "texture": "T_HotSauce.png",
+   "rough": 0.2,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Ice": {
+   "texture": "T_Ice.png",
+   "rough": 0.06,
+   "metal": 0.0,
+   "alpha": 0.72,
+   "emit": 0.0
+  },
+  "M_Jam": {
+   "texture": "T_Jam.png",
+   "rough": 0.15,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_JamLabel": {
+   "texture": "T_JamLabel.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_JarGlass": {
+   "texture": "T_JarGlass.png",
+   "rough": 0.06,
+   "metal": 0.0,
+   "alpha": 0.32,
+   "emit": 0.0
+  },
+  "M_JarLid": {
+   "texture": "T_JarLid.png",
+   "rough": 0.35,
+   "metal": 0.6,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Jello": {
+   "texture": "T_Jello.png",
+   "rough": 0.12,
+   "metal": 0.0,
+   "alpha": 0.88,
+   "emit": 0.0
+  },
+  "M_JelloGreen": {
+   "texture": "T_JelloGreen.png",
+   "rough": 0.12,
+   "metal": 0.0,
+   "alpha": 0.88,
+   "emit": 0.0
+  },
+  "M_JelloOrange": {
+   "texture": "T_JelloOrange.png",
+   "rough": 0.12,
+   "metal": 0.0,
+   "alpha": 0.88,
+   "emit": 0.0
+  },
+  "M_Juice": {
+   "texture": "T_Juice.png",
+   "rough": 0.12,
+   "metal": 0.0,
+   "alpha": 0.9,
+   "emit": 0.0
+  },
+  "M_Ketchup": {
+   "texture": "T_Ketchup.png",
+   "rough": 0.25,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Lamp": {
+   "texture": "T_Lamp.png",
+   "rough": 0.2,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 6.0
+  },
+  "M_Lettuce": {
+   "texture": "T_Lettuce.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Lunchbox": {
+   "texture": "T_Lunchbox.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_LunchboxLid": {
+   "texture": "T_LunchboxLid.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Metal": {
+   "texture": "T_Metal.png",
+   "rough": 0.3,
+   "metal": 0.8,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MilkCap": {
+   "texture": "T_MilkCap.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MilkLabel": {
+   "texture": "T_MilkLabel.png",
+   "rough": 0.55,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MilkPlain": {
+   "texture": "T_MilkPlain.png",
+   "rough": 0.55,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MilkSpill": {
+   "texture": "T_MilkSpill.png",
+   "rough": 0.05,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Mustard": {
+   "texture": "T_Mustard.png",
+   "rough": 0.25,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Noodles": {
+   "texture": "T_Noodles.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Pea": {
+   "texture": "T_Pea.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Pepperoni": {
+   "texture": "T_Pepperoni.png",
+   "rough": 0.45,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Pickle": {
+   "texture": "T_Pickle.png",
+   "rough": 0.6,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_PizzaTop": {
+   "texture": "T_PizzaTop.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Plate": {
+   "texture": "T_Plate.png",
+   "rough": 0.25,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_RingPlastic": {
+   "texture": "T_RingPlastic.png",
+   "rough": 0.15,
+   "metal": 0.0,
+   "alpha": 0.6,
+   "emit": 0.0
+  },
+  "M_Rubber": {
+   "texture": "T_Rubber.png",
+   "rough": 0.9,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_ShelfRail": {
+   "texture": "T_ShelfRail.png",
+   "rough": 0.3,
+   "metal": 0.7,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_SodaCan": {
+   "texture": "T_SodaCan.png",
+   "rough": 0.3,
+   "metal": 0.4,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Stem": {
+   "texture": "T_Stem.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Takeout": {
+   "texture": "T_Takeout.png",
+   "rough": 0.7,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Tomato": {
+   "texture": "T_Tomato.png",
+   "rough": 0.3,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Toothpick": {
+   "texture": "T_Toothpick.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Trim": {
+   "texture": "T_Trim.png",
+   "rough": 0.35,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_VentDark": {
+   "texture": "T_VentDark.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Wood": {
+   "texture": "T_Wood.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Yogurt": {
+   "texture": "T_Yogurt.png",
+   "rough": 0.5,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Yolk": {
+   "texture": "T_Yolk.png",
+   "rough": 0.1,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  }
+ },
+ "markers": [
+  {
+   "name": "BOUNCE_Green",
+   "cm": [
+    2500.0,
+    -1250.0,
+    160.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 120.0,
+   "shape": "SPHERE"
+  },
+  {
+   "name": "BOUNCE_Orange",
+   "cm": [
+    0.0,
+    1950.0,
+    160.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 120.0,
+   "shape": "SPHERE"
+  },
+  {
+   "name": "BOUNCE_Red",
+   "cm": [
+    -1700.0,
+    -600.0,
+    160.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 120.0,
+   "shape": "SPHERE"
+  },
+  {
+   "name": "LUNCHBOX_01",
+   "cm": [
+    -2100.0,
+    -1950.0,
+    600.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 60.0,
+   "shape": "CUBE"
+  },
+  {
+   "name": "LUNCHBOX_02",
+   "cm": [
+    1976.3,
+    -2028.9,
+    420.0
+   ],
+   "yaw_ue": 6.0,
+   "radius_cm": 60.0,
+   "shape": "CUBE"
+  },
+  {
+   "name": "LUNCHBOX_03",
+   "cm": [
+    1200.0,
+    2640.0,
+    470.0
+   ],
+   "yaw_ue": 180.0,
+   "radius_cm": 60.0,
+   "shape": "CUBE"
+  },
+  {
+   "name": "LUNCHBOX_04",
+   "cm": [
+    -2487.5,
+    1243.1,
+    95.0
+   ],
+   "yaw_ue": -105.0,
+   "radius_cm": 60.0,
+   "shape": "CUBE"
+  },
+  {
+   "name": "NPC_DeliRat",
+   "cm": [
+    100.0,
+    -2340.0,
+    60.0
+   ],
+   "yaw_ue": 180.0,
+   "radius_cm": 150.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "PLAYER_START",
+   "cm": [
+    -200.0,
+    900.0,
+    5.0
+   ],
+   "yaw_ue": 20.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_Corner_BackRight",
+   "cm": [
+    3200.0,
+    -2500.0,
+    60.0
+   ],
+   "yaw_ue": -135.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_Corner_FrontLeft",
+   "cm": [
+    -3000.0,
+    1800.0,
+    100.0
+   ],
+   "yaw_ue": 45.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_Corner_FrontRight",
+   "cm": [
+    3000.0,
+    2500.0,
+    120.0
+   ],
+   "yaw_ue": -45.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_PickleJar",
+   "cm": [
+    -2750.0,
+    150.0,
+    5.0
+   ],
+   "yaw_ue": 90.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_SodaPack",
+   "cm": [
+    2800.0,
+    -420.0,
+    5.0
+   ],
+   "yaw_ue": -90.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "SPAWN_UnderCrisper",
+   "cm": [
+    -650.0,
+    -1550.0,
+    5.0
+   ],
+   "yaw_ue": 135.0,
+   "radius_cm": 200.0,
+   "shape": "SINGLE_ARROW"
+  },
+  {
+   "name": "ZONE_Slip_Fizz",
+   "cm": [
+    2560.0,
+    -860.0,
+    0.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 220.0,
+   "shape": "CIRCLE"
+  },
+  {
+   "name": "ZONE_Slip_Milk",
+   "cm": [
+    600.0,
+    250.0,
+    0.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 550.0,
+   "shape": "CIRCLE"
+  },
+  {
+   "name": "ZONE_Slip_Yolk",
+   "cm": [
+    600.0,
+    -440.0,
+    0.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 200.0,
+   "shape": "CIRCLE"
+  },
+  {
+   "name": "ZONE_Slow_Jam",
+   "cm": [
+    -1750.0,
+    1050.0,
+    0.0
+   ],
+   "yaw_ue": -0.0,
+   "radius_cm": 320.0,
+   "shape": "CIRCLE"
+  }
+ ],
+ "lunchbox": {
+  "Body": {
+   "fbx": "meshes/SM_Lunchbox_Body.fbx",
+   "materials": [
+    "M_Lunchbox",
+    "M_Gold"
+   ]
+  },
+  "Lid": {
+   "fbx": "meshes/SM_Lunchbox_Lid.fbx",
+   "materials": [
+    "M_LunchboxLid",
+    "M_Handle"
+   ]
+  },
+  "Glow": {
+   "fbx": "meshes/SM_Lunchbox_Glow.fbx",
+   "materials": [
+    "M_ChestGlow"
+   ]
+  },
+  "hinge_cm": [
+   0.0,
+   -55.000001192092896,
+   77.99999713897705
+  ]
+ }
+}

@@ -1,0 +1,180 @@
+// Runs a Cramwich run: title screen, waves and difficulty, level-up cards, lunchboxes, the Deli Counter,
+// bosses, game over and best runs. Also owns the music and the retro post-process filter.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "CramwichTypes.h"
+#include "CramwichGameMode.generated.h"
+
+class ACramwichCombat;
+class ACramwichCharacter;
+class ACramwichEnemy;
+class ACramwichLunchbox;
+class ACameraActor;
+class UAudioComponent;
+class UMaterialInstanceDynamic;
+
+struct FCwNotice
+{
+	FString Text;
+	FString Sub;
+	FLinearColor Color;
+	float Age = 0.f;
+	float Life = 2.5f;
+	bool bBig = false;
+};
+
+struct FCwShopItem
+{
+	FString Name;
+	FString Icon;
+	FString Desc;
+	int32 Price;
+	int32 Bought = 0;
+};
+
+struct FCwBounce
+{
+	FVector Pos;
+	float Radius;
+	FVector Target;
+	float Apex;
+	float Cooldown = 0.f;
+};
+
+struct FCwZone
+{
+	FVector Pos;
+	float Radius;
+	bool bSlow;
+};
+
+UCLASS()
+class CRAMWICHGAME_API ACramwichGameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ACramwichGameMode();
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// ---- flow
+	void StartRun();
+	void TogglePause();
+	void ReturnToTitle();
+	void Restart();
+	void QuitGame();
+	void OnPlayerDied();
+	/** E: open a lunchbox or the Deli Counter when standing next to one. */
+	void Interact();
+	ECramwichState GetState() const { return State; }
+	bool IsPlaying() const { return State == ECramwichState::Playing; }
+
+	// ---- level up / lunchbox cards
+	void RequestLevelUp();
+	void OpenLunchbox(ACramwichLunchbox* Box);
+	void ChooseOffer(int32 Index);
+	void Reroll();
+	void SkipOffer();
+	const TArray<FUpgradeOffer>& GetOffers() const { return Offers; }
+	bool IsLunchboxOffer() const { return bLunchboxOffer; }
+	float GetOfferShownTime() const { return OfferShownAt; }
+
+	// ---- deli counter
+	void OpenShop();
+	void CloseShop();
+	void Buy(int32 Index);
+	const TArray<FCwShopItem>& GetShopItems() const { return ShopItems; }
+
+	// ---- events
+	void OnEnemyKilled(ACramwichEnemy* E);
+	void Notify(const FString& Text, const FLinearColor& Color, bool bBig = false, const FString& Sub = TEXT(""), float Life = 2.5f);
+	void ApplyRetroSettings();
+	void SetMusicVolume(float V);
+
+	// ---- queries for the HUD
+	float GetRunTime() const { return RunTime; }
+	int32 GetWave() const { return 1 + FMath::FloorToInt(RunTime / 60.f); }
+	ACramwichEnemy* GetBoss() const { return Boss.Get(); }
+	const TArray<FCwNotice>& GetNotices() const { return Notices; }
+	FString GetPrompt() const { return Prompt; }
+	const TArray<TWeakObjectPtr<ACramwichLunchbox>>& GetLunchboxes() const { return Lunchboxes; }
+	FVector GetDeliLocation() const { return DeliPos; }
+	float GetDeathTime() const { return DeathTime; }
+	bool IsNewBest() const { return bNewBest; }
+	float GetTitleTime() const { return TitleTime; }
+	int32 GetBossesBeaten() const { return BossesBeaten; }
+	int32 GetAliveEnemies() const;
+	/** Seconds of real time (keeps running while the game is paused for menus). */
+	float RealTime() const;
+	/** Shaders and assets the editor build is still compiling (0 in a cooked build). Shown on the title screen. */
+	int32 GetPendingCompiles() const;
+
+	UPROPERTY() TObjectPtr<ACramwichCombat> Combat;
+	ACramwichCharacter* GetPlayer() const;
+
+	// test automation (-cramwichtest)
+	bool bTestMode = false;
+	float TestTime = 0.f;
+
+private:
+	void SetState(ECramwichState S);
+	void ReadMarkers();
+	void TickSpawning(float Dt);
+	void TickWorld(float Dt);
+	void TickTest(float Dt);
+	ACramwichEnemy* SpawnEnemy(EEnemyKind Kind, const FVector& Near, bool bElite);
+	bool FindSpawnPoint(const FVector& Around, float MinR, float MaxR, FVector& Out) const;
+	void GenerateOffers(bool bLunchbox);
+	ERarity RollRarity(bool bLunchbox) const;
+	void BuildShop();
+	void PlayMusic(const FString& Name);
+	void UpdateMenuCamera(float Dt);
+
+	ECramwichState State = ECramwichState::Title;
+	ECramwichState StateBeforePause = ECramwichState::Playing;
+	float RunTime = 0.f;
+	float TitleTime = 0.f;
+	float SpawnBudget = 0.f;
+	float NextBossTime = 180.f;
+	float NextSwarmTime = 75.f;
+	float NextEliteTime = 45.f;
+	int32 BossesBeaten = 0;
+	bool bAutoStart = false;
+	bool bNewBest = false;
+	float DeathTime = 0.f;
+	TWeakObjectPtr<ACramwichEnemy> Boss;
+
+	TArray<FUpgradeOffer> Offers;
+	bool bLunchboxOffer = false;
+	float OfferShownAt = 0.f;
+	TArray<FCwShopItem> ShopItems;
+
+	TArray<FCwNotice> Notices;
+	FString Prompt;
+
+	TArray<FVector> SpawnMarkers;
+	TArray<FCwBounce> Bounces;
+	TArray<FCwZone> Zones;
+	FVector DeliPos = FVector::ZeroVector;
+	FVector ArenaCenter = FVector::ZeroVector;
+	TArray<TWeakObjectPtr<ACramwichLunchbox>> Lunchboxes;
+
+	UPROPERTY() TObjectPtr<ACameraActor> MenuCamera;
+	UPROPERTY() TObjectPtr<UAudioComponent> Music;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> RetroMID;
+	FString CurrentMusic;
+	float MenuOrbit = 0.f;
+	int32 TestShots = 0;
+	float BounceFlight = 0.f;
+	float StateTime = 0.f;
+	float LastNoticeAge = 0.f;
+	double FpsTime = 0.0;
+	int32 FpsFrames = 0;
+	bool bDeathHandled = false;
+	FVector StartLoc = FVector::ZeroVector;
+	void TestShot(const FString& Name);
+};

@@ -1,0 +1,29 @@
+{
+  "objects": 84,
+  "unique_meshes": 57,
+  "triangles": 30238,
+  "per_collection": {
+    "Fridge_Shell": 6624,
+    "Fridge_Door": 712,
+    "Ceiling": 396,
+    "Door_Bins": 1310,
+    "Crisper": 2032,
+    "Milk_Climb": 2344,
+    "Bounce_Pads": 762,
+    "Jam_Tunnel": 748,
+    "Leftovers": 1152,
+    "Enemy_Spawners": 3234,
+    "Deli_Counter": 600,
+    "Veg_Scatter": 5396,
+    "Ice_Scatter": 616,
+    "Props_Small": 2872,
+    "Lunchboxes": 1440
+  },
+  "materials": 80,
+  "textures": 80,
+  "size_m": [
+    72.0,
+    56.0,
+    22.0
+  ]
+}

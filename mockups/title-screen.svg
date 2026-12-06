@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="1920" height="1080">
+  <defs>
+    <linearGradient id="wallBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e4fbfb"/><stop offset="1" stop-color="#b9e4e6"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d4efee"/><stop offset="1" stop-color="#f1fbfa"/>
+    </linearGradient>
+    <radialGradient id="ceilGlow" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#fffbe6" stop-opacity="0.95"/><stop offset="1" stop-color="#fffbe6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lunchGlow">
+      <stop offset="0" stop-color="#ffe066" stop-opacity="0.85"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0.55" stop-color="#140a26" stop-opacity="0"/><stop offset="1" stop-color="#140a26" stop-opacity="0.6"/>
+    </radialGradient>
+    <linearGradient id="logoFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff07a"/><stop offset="1" stop-color="#ffb703"/>
+    </linearGradient>
+    <pattern id="scan" width="3" height="3" patternUnits="userSpaceOnUse">
+      <rect width="3" height="1" fill="#000" opacity="0.10"/>
+    </pattern>
+    <pattern id="dither" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="1" height="1" fill="#2b5f66" opacity="0.18"/><rect x="2" y="2" width="1" height="1" fill="#2b5f66" opacity="0.18"/>
+    </pattern>
+
+    <!-- low-poly meatball, radius 20 -->
+    <g id="meatball">
+      <polygon points="20,0 14,14 0,20 -14,14 -20,0 -14,-14 0,-20 14,-14" fill="#8a4a26" stroke="#2a1406" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="0,0 -20,0 -14,-14" fill="#a86034"/>
+      <polygon points="0,0 -14,-14 0,-20" fill="#b9703f"/>
+      <polygon points="0,0 0,-20 14,-14" fill="#9c5630"/>
+      <polygon points="0,0 14,14 0,20" fill="#6e3a1d"/>
+      <polygon points="0,0 20,0 14,14" fill="#7a401f"/>
+      <rect x="-11" y="-5" width="8" height="7" fill="#fff"/><rect x="3" y="-5" width="8" height="7" fill="#fff"/>
+      <rect x="-7" y="-3" width="4" height="4" fill="#111"/><rect x="5" y="-3" width="4" height="4" fill="#111"/>
+      <path d="M-13,-10 L-2,-6 M13,-10 L2,-6" stroke="#2a1406" stroke-width="3" stroke-linecap="square"/>
+      <path d="M-6,9 L6,9" stroke="#2a1406" stroke-width="2.5"/>
+    </g>
+
+    <!-- cocktail sausage -->
+    <g id="sausage">
+      <rect x="-18" y="-8" width="36" height="16" rx="8" fill="#d9573f" stroke="#2a1406" stroke-width="2.5"/>
+      <rect x="-12" y="-6" width="20" height="4" rx="2" fill="#f08a6e"/>
+      <rect x="-6" y="-2" width="4" height="4" fill="#fff"/><rect x="3" y="-2" width="4" height="4" fill="#fff"/>
+      <rect x="-5" y="-1" width="2" height="2" fill="#111"/><rect x="4" y="-1" width="2" height="2" fill="#111"/>
+      <path d="M-8,-5 L-2,-3 M9,-5 L3,-3" stroke="#2a1406" stroke-width="1.6"/>
+    </g>
+
+    <!-- 4-point sparkle -->
+    <path id="spark" d="M0,-7 L2,-2 L7,0 L2,2 L0,7 L-2,2 L-7,0 L-2,-2 Z" fill="#fff6c2"/>
+  </defs>
+
+  <!-- ===== FRIDGE ROOM (vanishing point 480,200) ===== -->
+  <polygon points="0,0 960,0 696,110 264,110" fill="#f2fdfd"/>
+  <rect x="400" y="22" width="160" height="22" fill="#fffbe0" stroke="#d9efe9" stroke-width="2"/>
+  <polygon points="0,0 264,110 264,353 0,540" fill="#a3d6da"/>
+  <polygon points="960,0 696,110 696,353 960,540" fill="#b6e1e4"/>
+  <rect x="264" y="110" width="432" height="243" fill="url(#wallBack)"/>
+  <!-- back wall facets -->
+  <polygon points="264,110 400,110 330,230" fill="#d9f5f5" opacity="0.7"/>
+  <polygon points="560,110 696,110 696,250" fill="#cdeff0" opacity="0.7"/>
+  <polygon points="264,353 380,260 470,353" fill="#a9dadd" opacity="0.6"/>
+  <!-- side wall ribs -->
+  <polygon points="0,120 264,170 264,178 0,138" fill="#8cc8cd"/>
+  <polygon points="960,120 696,170 696,178 960,138" fill="#9fd4d8"/>
+  <polygon points="0,330 264,290 264,298 0,348" fill="#8cc8cd"/>
+  <polygon points="960,330 696,290 696,298 960,348" fill="#9fd4d8"/>
+  <rect width="960" height="540" fill="url(#ceilGlow)"/>
+
+  <!-- upper glass shelf (above eye level: underside visible) -->
+  <polygon points="96,160 864,160 696,177 264,177" fill="#e9fbfb" opacity="0.75"/>
+  <rect x="96" y="160" width="768" height="9" fill="#ffffff" stroke="#8cc8cd" stroke-width="2"/>
+  <!-- jars peeking above the shelf -->
+  <rect x="150" y="128" width="34" height="32" fill="#e8b23a" stroke="#2a1406" stroke-width="2"/>
+  <rect x="146" y="122" width="42" height="9" fill="#c0392b" stroke="#2a1406" stroke-width="2"/>
+  <rect x="782" y="118" width="26" height="42" fill="#f4d03f" stroke="#2a1406" stroke-width="2"/>
+  <polygon points="786,118 804,118 798,104 792,104" fill="#e74c3c" stroke="#2a1406" stroke-width="2"/>
+
+  <!-- floor / bottom glass shelf -->
+  <polygon points="0,540 960,540 696,353 264,353" fill="url(#floor)"/>
+  <g stroke="#b4dcd8" stroke-width="1.5">
+    <line x1="0" y1="540" x2="264" y2="353"/><line x1="160" y1="540" x2="336" y2="353"/>
+    <line x1="320" y1="540" x2="408" y2="353"/><line x1="480" y1="540" x2="480" y2="353"/>
+    <line x1="640" y1="540" x2="552" y2="353"/><line x1="800" y1="540" x2="624" y2="353"/>
+    <line x1="960" y1="540" x2="696" y2="353"/>
+    <line x1="211" y1="390" x2="749" y2="390"/><line x1="144" y1="438" x2="816" y2="438"/>
+    <line x1="60" y1="497" x2="900" y2="497"/>
+  </g>
+  <polygon points="0,540 264,353 300,353 70,540" fill="url(#dither)"/>
+
+  <!-- ===== PROPS ===== -->
+  <!-- gelatin bounce pad -->
+  <polygon points="300,352 352,352 360,345 308,345" fill="#ff86a6" stroke="#2a1406" stroke-width="2"/>
+  <polygon points="352,352 360,345 360,387 352,394" fill="#c9204f" stroke="#2a1406" stroke-width="2"/>
+  <rect x="300" y="352" width="52" height="42" fill="#ff3d6e" opacity="0.92" stroke="#2a1406" stroke-width="2"/>
+  <rect x="306" y="357" width="6" height="26" fill="#fff" opacity="0.7"/>
+  <ellipse cx="330" cy="398" rx="34" ry="5" fill="#ff3d6e" opacity="0.25"/>
+
+  <!-- milk carton with the lunchbox on top -->
+  <polygon points="592,270 600,277 600,387 592,378" fill="#cfd6da" stroke="#2a1406" stroke-width="2"/>
+  <polygon points="600,277 650,277 644,270 592,270" fill="#ececec" stroke="#2a1406" stroke-width="2"/>
+  <rect x="600" y="277" width="50" height="110" fill="#fafafa" stroke="#2a1406" stroke-width="2"/>
+  <rect x="600" y="312" width="50" height="30" fill="#3d8bd9"/>
+  <text x="625" y="333" font-family="Arial Black, Impact, sans-serif" font-size="13" fill="#fff" text-anchor="middle">MILK</text>
+  <circle cx="625" cy="257" r="78" fill="url(#lunchGlow)"/>
+  <polygon points="590,255 660,255 654,248 584,248" fill="#ff9a5c" stroke="#2a1406" stroke-width="2"/>
+  <rect x="590" y="255" width="70" height="22" fill="#ff6b2c" stroke="#2a1406" stroke-width="2"/>
+  <path d="M608,248 Q619,232 630,248" fill="none" stroke="#2a1406" stroke-width="3"/>
+  <rect x="619" y="261" width="12" height="9" fill="#ffd23f" stroke="#2a1406" stroke-width="1.5"/>
+  <use href="#spark" transform="translate(575,236) scale(1.1)"/>
+  <use href="#spark" transform="translate(672,244) scale(0.8)"/>
+  <use href="#spark" transform="translate(640,222) scale(0.6)"/>
+
+  <!-- egg carton with an angry egg hopping out -->
+  <polygon points="694,412 700,422 700,452 694,442" fill="#b9a47c" stroke="#2a1406" stroke-width="2"/>
+  <polygon points="700,422 840,422 830,412 694,412" fill="#e6d7b5" stroke="#2a1406" stroke-width="2"/>
+  <rect x="700" y="422" width="140" height="30" fill="#d4c29b" stroke="#2a1406" stroke-width="2"/>
+  <g fill="#bfa87c">
+    <ellipse cx="716" cy="418" rx="9" ry="3"/><ellipse cx="742" cy="418" rx="9" ry="3"/>
+    <ellipse cx="796" cy="418" rx="9" ry="3"/><ellipse cx="822" cy="418" rx="9" ry="3"/>
+  </g>
+  <ellipse cx="716" cy="412" rx="8" ry="8" fill="#fffaf0" stroke="#2a1406" stroke-width="1.5"/>
+  <ellipse cx="822" cy="412" rx="8" ry="8" fill="#fffaf0" stroke="#2a1406" stroke-width="1.5"/>
+  <g transform="translate(770,382)">
+    <ellipse cx="0" cy="0" rx="14" ry="18" fill="#fffaf0" stroke="#2a1406" stroke-width="2.5"/>
+    <rect x="-8" y="-4" width="5" height="5" fill="#111"/><rect x="3" y="-4" width="5" height="5" fill="#111"/>
+    <path d="M-10,-10 L-2,-6 M10,-10 L2,-6" stroke="#2a1406" stroke-width="2.5"/>
+    <path d="M-5,8 Q0,4 5,8" fill="none" stroke="#2a1406" stroke-width="2"/>
+    <path d="M-6,18 L-9,26 M6,18 L9,26" stroke="#2a1406" stroke-width="3"/>
+  </g>
+
+  <!-- ===== ENEMIES ===== -->
+  <use href="#meatball" transform="translate(395,442) scale(0.9)"/>
+  <use href="#meatball" transform="translate(655,432) scale(0.75)"/>
+  <use href="#meatball" transform="translate(318,494) scale(1.2)"/>
+  <use href="#meatball" transform="translate(540,392) scale(0.6)"/>
+  <use href="#sausage" transform="translate(610,500) rotate(-12)"/>
+  <use href="#sausage" transform="translate(650,486) rotate(8)"/>
+  <use href="#sausage" transform="translate(690,508) rotate(-4)"/>
+  <use href="#sausage" transform="translate(640,520) rotate(14)"/>
+
+  <!-- crumbs (XP) -->
+  <g fill="#f2c14e" stroke="#7a4a12" stroke-width="1">
+    <rect x="438" y="520" width="6" height="6"/><rect x="528" y="512" width="5" height="5"/>
+    <rect x="566" y="470" width="6" height="6"/><rect x="362" y="462" width="5" height="5"/>
+    <rect x="452" y="452" width="4" height="4"/><rect x="270" y="455" width="5" height="5"/>
+  </g>
+
+  <!-- ===== PLAYER: two slices of bread + toothpick, seen from behind ===== -->
+  <ellipse cx="480" cy="533" rx="48" ry="8" fill="#2a5a5f" opacity="0.4"/>
+  <!-- stubby legs -->
+  <rect x="456" y="519" width="11" height="14" rx="3" fill="#5a3416" stroke="#2a1406" stroke-width="2"/>
+  <rect x="493" y="519" width="11" height="14" rx="3" fill="#5a3416" stroke="#2a1406" stroke-width="2"/>
+  <!-- far slice (peeks out above and to the side, empty gap between) -->
+  <path d="M449,516 L449,474 Q442,470 442,458 Q442,443 459,443 Q470,437 483,437 Q496,437 507,443 Q524,443 524,458 Q524,470 517,474 L517,516 Z" fill="#b8783a" stroke="#2a1406" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- near slice: back face of the bread, crust rim + crumb -->
+  <path d="M444,522 L444,480 Q436,476 436,463 Q436,447 455,447 Q467,441 480,441 Q493,441 505,447 Q524,447 524,463 Q524,476 516,480 L516,522 Z" fill="#c98a45" stroke="#2a1406" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M450,516 L450,477 Q443,474 443,464 Q443,453 457,453 Q468,447 480,447 Q492,447 503,453 Q517,453 517,464 Q517,474 510,477 L510,516 Z" fill="#f4dfac"/>
+  <g fill="#e2c084">
+    <rect x="460" y="470" width="4" height="3"/><rect x="492" y="462" width="4" height="3"/>
+    <rect x="474" y="492" width="4" height="3"/><rect x="498" y="502" width="4" height="3"/><rect x="462" y="505" width="3" height="3"/>
+  </g>
+  <!-- little arms -->
+  <path d="M437,488 L426,500" stroke="#2a1406" stroke-width="6" stroke-linecap="round"/>
+  <path d="M437,488 L426,500" stroke="#c98a45" stroke-width="3" stroke-linecap="round"/>
+  <path d="M523,488 L534,500" stroke="#2a1406" stroke-width="6" stroke-linecap="round"/>
+  <path d="M523,488 L534,500" stroke="#c98a45" stroke-width="3" stroke-linecap="round"/>
+  <!-- toothpick through the top, with a frilly cellophane tip -->
+  <rect x="478" y="414" width="5" height="32" fill="#efd39b" stroke="#2a1406" stroke-width="1.5"/>
+  <g stroke="#2a1406" stroke-width="1.3" stroke-linejoin="round">
+    <polygon points="480,416 466,406 474,414" fill="#e63946"/>
+    <polygon points="480,416 470,400 478,410" fill="#2ecc71"/>
+    <polygon points="480,416 480,396 484,408" fill="#ffd23f"/>
+    <polygon points="481,416 492,400 486,411" fill="#3d8bd9"/>
+    <polygon points="481,416 496,406 488,414" fill="#e63946"/>
+  </g>
+
+  <!-- retro overlays -->
+  <rect width="960" height="540" fill="url(#vignette)"/>
+
+  <!-- ===== UI ===== -->
+  <g transform="rotate(-2 480 90)">
+    <text x="486" y="104" font-family="Arial Black, Impact, sans-serif" font-size="86" letter-spacing="3" text-anchor="middle" fill="#2a1406">CRAMWICH</text>
+    <text x="480" y="98" font-family="Arial Black, Impact, sans-serif" font-size="86" letter-spacing="3" text-anchor="middle" fill="url(#logoFill)" stroke="#2a1406" stroke-width="7" paint-order="stroke" stroke-linejoin="round">CRAMWICH</text>
+    <rect x="300" y="110" width="360" height="24" fill="#e63946" stroke="#2a1406" stroke-width="3"/>
+    <text x="480" y="128" font-family="Courier New, monospace" font-weight="bold" font-size="15" fill="#fff" text-anchor="middle">SURVIVE THE FRIDGE. KNOW YOUR NOTES.</text>
+  </g>
+
+  <!-- main menu -->
+  <g font-family="Courier New, monospace" font-weight="bold" font-size="17">
+    <rect x="34" y="226" width="222" height="210" fill="#1b1030" opacity="0.86" stroke="#ffe066" stroke-width="3"/>
+    <rect x="40" y="232" width="210" height="198" fill="none" stroke="#3a2a5c" stroke-width="2"/>
+    <rect x="46" y="244" width="198" height="30" fill="#ffd23f" stroke="#2a1406" stroke-width="2"/>
+    <text x="56" y="265" fill="#2a1406">&#9654; START RUN</text>
+    <text x="56" y="305" fill="#ffffff">UPLOAD NOTES</text>
+    <text x="56" y="341" fill="#ffffff">LEFTOVERS</text>
+    <rect x="166" y="326" width="24" height="20" fill="#e63946" stroke="#fff" stroke-width="1.5"/>
+    <text x="178" y="341" fill="#fff" text-anchor="middle" font-size="14">2</text>
+    <text x="56" y="377" fill="#ffffff">RECIPE BOOK</text>
+    <text x="56" y="413" fill="#ffffff">SETTINGS</text>
+  </g>
+  <text x="38" y="462" font-family="Courier New, monospace" font-weight="bold" font-size="14" fill="#ffffff" stroke="#1b1030" stroke-width="3" paint-order="stroke">PRESS ENTER</text>
+
+  <!-- top-right stats -->
+  <g font-family="Courier New, monospace" font-weight="bold" text-anchor="end" stroke="#1b1030" stroke-width="3" paint-order="stroke">
+    <text x="930" y="34" font-size="14" fill="#ffe066">BEST RUN  08:42</text>
+    <text x="930" y="52" font-size="12" fill="#ffffff">TOPICS MASTERED  3/12</text>
+  </g>
+
+  <!-- notes loaded card -->
+  <g font-family="Courier New, monospace" font-weight="bold">
+    <rect x="726" y="466" width="208" height="62" fill="#1b1030" opacity="0.86" stroke="#7fd8d0" stroke-width="2.5"/>
+    <text x="738" y="484" font-size="11" fill="#7fd8d0">NOTES IN THE FRIDGE</text>
+    <text x="738" y="502" font-size="13" fill="#ffffff">CS 101: Stacks &amp; Queues</text>
+    <text x="738" y="519" font-size="11" fill="#ffe066">24 questions ready</text>
+  </g>
+  <text x="20" y="530" font-family="Courier New, monospace" font-size="10" fill="#ffffff" opacity="0.75">v0.1 hackathon build</text>
+
+  <rect width="960" height="540" fill="url(#scan)"/>
+</svg>

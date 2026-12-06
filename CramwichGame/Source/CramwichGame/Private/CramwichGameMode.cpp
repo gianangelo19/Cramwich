@@ -1,0 +1,1205 @@
+#include "CramwichGameMode.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "CramwichCharacter.h"
+#include "CramwichCombat.h"
+#include "CramwichEnemy.h"
+#include "CramwichGameInstance.h"
+#include "CramwichHUD.h"
+#include "CramwichLunchbox.h"
+#include "CramwichPlayerController.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "Sound/SoundBase.h"
+#include "UnrealClient.h"
+#include "UObject/UObjectIterator.h"
+#include "Components/PrimitiveComponent.h"
+#include "ShaderCompiler.h"
+#include "AssetCompilingManager.h"
+
+ACramwichGameMode::ACramwichGameMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
+	DefaultPawnClass = ACramwichCharacter::StaticClass();
+	PlayerControllerClass = ACramwichPlayerController::StaticClass();
+	HUDClass = ACramwichHUD::StaticClass();
+}
+
+void ACramwichGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	bAutoStart = UGameplayStatics::HasOption(Options, TEXT("autostart"));
+	bTestMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtest"));
+}
+
+ACramwichCharacter* ACramwichGameMode::GetPlayer() const
+{
+	return Cast<ACramwichCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+}
+
+float ACramwichGameMode::RealTime() const
+{
+	return GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.f;
+}
+
+int32 ACramwichGameMode::GetAliveEnemies() const
+{
+	return Combat ? Combat->GetEnemies().Num() : 0;
+}
+
+void ACramwichGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	// the engine's yellow on-screen notes ("Preparing textures...", light warnings) would sit on top of the logo
+	if (GEngine)
+	{
+		GEngine->Exec(GetWorld(), TEXT("DisableAllScreenMessages"));
+	}
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Combat = GetWorld()->SpawnActor<ACramwichCombat>(ACramwichCombat::StaticClass(), FTransform::Identity, SP);
+	ReadMarkers();
+
+	MenuCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, SP);
+	if (MenuCamera)
+	{
+		MenuCamera->GetCameraComponent()->SetFieldOfView(70.f);
+		MenuCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+	}
+	ApplyRetroSettings();
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
+	{
+		if (UCramwichSave* S = GI->GetSave())
+		{
+			SetMusicVolume(S->MusicVolume);
+		}
+	}
+	SetState(ECramwichState::Title);
+	PlayMusic(TEXT("MUS_Menu"));
+	if (bAutoStart && !bTestMode)
+	{
+		StartRun();
+	}
+}
+
+void ACramwichGameMode::ReadMarkers()
+{
+	TArray<FVector> Pads;
+	for (TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
+	{
+		const TArray<FName>& Tags = It->Tags;
+		if (Tags.Num() < 2)
+		{
+			continue;
+		}
+		const FString Name = Tags[0].ToString();
+		const FString Prefix = Tags[1].ToString();
+		float R = 150.f;
+		for (const FName& T : Tags)
+		{
+			FString S = T.ToString();
+			if (S.StartsWith(TEXT("R=")))
+			{
+				R = FCString::Atof(*S.Mid(2));
+			}
+		}
+		const FVector L = It->GetActorLocation();
+		if (Prefix == TEXT("SPAWN"))
+		{
+			SpawnMarkers.Add(L);
+		}
+		else if (Prefix == TEXT("BOUNCE"))
+		{
+			FCwBounce B;
+			B.Pos = L;
+			B.Radius = FMath::Max(R, 110.f);
+			B.Target = L;
+			B.Apex = 500.f;
+			Bounces.Add(B);
+		}
+		else if (Prefix == TEXT("ZONE"))
+		{
+			Zones.Add({ L, R, Name.Contains(TEXT("Slow")) });
+		}
+		else if (Prefix == TEXT("NPC"))
+		{
+			DeliPos = L;
+		}
+	}
+	for (TActorIterator<ACramwichLunchbox> It(GetWorld()); It; ++It)
+	{
+		Lunchboxes.Add(*It);
+	}
+	if (TActorIterator<APlayerStart> It(GetWorld()); It)
+	{
+		StartLoc = It->GetActorLocation();
+	}
+	ArenaCenter = FVector(0, 0, 0);
+
+	// each jello pad throws you up to the lunchbox nearest to it: find a floor spot beside the box
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CwBounce), false);
+	for (FCwBounce& B : Bounces)
+	{
+		ACramwichLunchbox* Best = nullptr;
+		float BestD = 1e9f;
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+		{
+			if (LB.IsValid() && LB->GetActorLocation().Z > B.Pos.Z + 150.f)
+			{
+				const float D = FVector::Dist2D(LB->GetActorLocation(), B.Pos);
+				if (D < BestD)
+				{
+					BestD = D;
+					Best = LB.Get();
+				}
+			}
+		}
+		if (!Best)
+		{
+			continue;
+		}
+		const FVector LB = Best->GetActorLocation();
+		Q.ClearIgnoredSourceObjects();
+		Q.AddIgnoredActor(Best);
+		const FVector ToPad = (B.Pos - LB).GetSafeNormal2D();
+		FVector Pick = LB + FVector(0, 0, 160.f); // fallback: the lid
+		float PickScore = -1e9f;
+		for (float Rad : { 150.f, 220.f, 110.f })
+		{
+			for (int32 i = 0; i < 12; ++i)
+			{
+				const FVector Dir = ToPad.RotateAngleAxis(30.f * i, FVector::UpVector);
+				const FVector P = LB + Dir * Rad;
+				FHitResult H;
+				if (GetWorld()->LineTraceSingleByChannel(H, P + FVector(0, 0, 400), P - FVector(0, 0, 150), ECC_Visibility, Q)
+					&& FMath::Abs(H.ImpactPoint.Z - LB.Z) < 40.f && H.ImpactNormal.Z > 0.8f)
+				{
+					const float Score = FVector::DotProduct(Dir, ToPad) - Rad * 0.002f;
+					if (Score > PickScore)
+					{
+						PickScore = Score;
+						Pick = H.ImpactPoint + FVector(0, 0, 60.f);
+					}
+				}
+			}
+		}
+		B.Target = Pick;
+		B.Apex = FMath::Max(Pick.Z, B.Pos.Z) + 420.f;
+	}
+	UE_LOG(LogTemp, Display, TEXT("[Cramwich] markers: %d spawns, %d pads, %d zones, %d lunchboxes, deli %s"),
+		SpawnMarkers.Num(), Bounces.Num(), Zones.Num(), Lunchboxes.Num(), *DeliPos.ToString());
+}
+
+// ------------------------------------------------------------------------------------------------ flow
+
+void ACramwichGameMode::SetState(ECramwichState S)
+{
+	State = S;
+	StateTime = 0.f;
+	const bool bPause = S == ECramwichState::LevelUp || S == ECramwichState::Shop || S == ECramwichState::Paused;
+	UGameplayStatics::SetGamePaused(this, bPause);
+	if (ACramwichPlayerController* PC = Cast<ACramwichPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	{
+		PC->SetMenuMode(S != ECramwichState::Playing);
+		if (ACramwichHUD* HUD = Cast<ACramwichHUD>(PC->GetHUD()))
+		{
+			HUD->OnStateChanged();
+		}
+	}
+	if (S == ECramwichState::LevelUp || S == ECramwichState::Shop)
+	{
+		OfferShownAt = RealTime();
+	}
+}
+
+void ACramwichGameMode::StartRun()
+{
+	if (State != ECramwichState::Title)
+	{
+		return;
+	}
+	ACramwichCharacter* P = GetPlayer();
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (PC && P)
+	{
+		PC->SetViewTargetWithBlend(P, 1.1f, VTBlend_EaseInOut, 2.f);
+		FRotator R = P->GetActorRotation();
+		R.Pitch = -16.f;
+		PC->SetControlRotation(R);
+	}
+	RunTime = 0.f;
+	SpawnBudget = 4.f;
+	SetState(ECramwichState::Playing);
+	PlayMusic(TEXT("MUS_Run"));
+	Notify(TEXT("SURVIVE THE FRIDGE!"), FLinearColor(1.f, 0.85f, 0.3f), true, TEXT("GRAB CRUMBS  -  STACK FILLINGS  -  BEAT THE CLUB"), 3.5f);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
+	{
+		GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
+		if (UCramwichSave* S = GI->GetSave())
+		{
+			S->Runs++;
+		}
+	}
+	if (bTestMode && P)
+	{
+		P->bAutoPilot = true;
+	}
+}
+
+void ACramwichGameMode::TogglePause()
+{
+	if (State == ECramwichState::Playing)
+	{
+		StateBeforePause = State;
+		SetState(ECramwichState::Paused);
+		if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Select"), 0.6f);
+	}
+	else if (State == ECramwichState::Paused)
+	{
+		SetState(ECramwichState::Playing);
+		if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Select"), 0.6f);
+	}
+}
+
+void ACramwichGameMode::ReturnToTitle()
+{
+	UGameplayStatics::SetGamePaused(this, false);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->SaveSettings();
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true);
+}
+
+void ACramwichGameMode::Restart()
+{
+	UGameplayStatics::SetGamePaused(this, false);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->SaveSettings();
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this)), true, TEXT("autostart"));
+}
+
+void ACramwichGameMode::QuitGame()
+{
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->SaveSettings();
+	UKismetSystemLibrary::QuitGame(this, UGameplayStatics::GetPlayerController(this, 0), EQuitPreference::Quit, false);
+}
+
+void ACramwichGameMode::OnPlayerDied()
+{
+	DeathTime = 0.f;
+	bDeathHandled = false;
+	if (Music)
+	{
+		Music->FadeOut(1.5f, 0.f);
+	}
+	CurrentMusic.Empty();
+}
+
+// ------------------------------------------------------------------------------------------------ tick
+
+void ACramwichGameMode::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	const float RealDt = FMath::Min(FApp::GetDeltaTime(), 0.1);
+	StateTime += RealDt;
+	for (int32 i = Notices.Num() - 1; i >= 0; --i)
+	{
+		Notices[i].Age += RealDt;
+		if (Notices[i].Age > Notices[i].Life)
+		{
+			Notices.RemoveAt(i);
+		}
+	}
+	ACramwichCharacter* P = GetPlayer();
+	if (bTestMode)
+	{
+		TickTest(RealDt);
+	}
+	switch (State)
+	{
+	case ECramwichState::Title:
+		TitleTime += RealDt;
+		UpdateMenuCamera(RealDt);
+		break;
+	case ECramwichState::Playing:
+		RunTime += Dt;
+		TickSpawning(Dt);
+		TickWorld(Dt);
+		if (P && !P->IsDead() && P->PendingLevelUps > 0)
+		{
+			RequestLevelUp();
+		}
+		if (P && P->IsDead())
+		{
+			DeathTime += Dt;
+			if (DeathTime > 1.8f && !bDeathHandled)
+			{
+				bDeathHandled = true;
+				bNewBest = false;
+				if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
+				{
+					if (UCramwichSave* S = GI->GetSave())
+					{
+						if (RunTime > S->BestTime)
+						{
+							S->BestTime = RunTime;
+							bNewBest = true;
+							S->BestRecipe.Reset();
+							for (EFilling F : P->StackOrder)
+							{
+								S->BestRecipe.Add(Cramwich::FillingInfo(F).Name);
+							}
+						}
+						S->BestKills = FMath::Max(S->BestKills, Combat ? Combat->Kills : 0);
+						S->BestLevel = FMath::Max(S->BestLevel, P->Level);
+						GI->SaveSettings();
+					}
+					GI->PlaySfx(TEXT("SFX_GameOver"), 0.9f, 0.f, 0.f);
+				}
+				SetState(ECramwichState::GameOver);
+			}
+		}
+		if (FpsFrames >= 0)
+		{
+			FpsTime += RealDt;
+			FpsFrames++;
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+void ACramwichGameMode::UpdateMenuCamera(float Dt)
+{
+	ACramwichCharacter* P = GetPlayer();
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!MenuCamera || !P || !PC)
+	{
+		return;
+	}
+	MenuOrbit += Dt * 7.f;
+	const FVector Focus = P->GetActorLocation() + FVector(0, 0, 20.f);
+	const float Yaw = P->GetActorRotation().Yaw + 35.f + 18.f * FMath::Sin(FMath::DegreesToRadians(MenuOrbit));
+	const FVector Off = FRotator(0, Yaw, 0).Vector() * 430.f + FVector(0, 0, 95.f + 20.f * FMath::Sin(FMath::DegreesToRadians(MenuOrbit * 0.7f)));
+	const FVector CamPos = Focus + Off;
+	// frame the sandwich on the right third so the logo and menu have room on the left
+	const FRotator Look = (Focus - CamPos).Rotation() + FRotator(0, -14.f, 0);
+	MenuCamera->SetActorLocationAndRotation(CamPos, Look);
+	if (PC->GetViewTarget() != MenuCamera)
+	{
+		PC->SetViewTarget(MenuCamera);
+	}
+}
+
+void ACramwichGameMode::TickWorld(float Dt)
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (!P)
+	{
+		return;
+	}
+	const FVector PL = P->GetActorLocation();
+	const FVector Feet = PL - FVector(0, 0, 46.f);
+	UCharacterMovementComponent* M = P->GetCharacterMovement();
+
+	// zones
+	float ZoneSpeed = 1.f;
+	bool bSlip = false;
+	if (!M->IsFalling())
+	{
+		for (const FCwZone& Z : Zones)
+		{
+			if (FVector::Dist2D(Z.Pos, Feet) < Z.Radius && FMath::Abs(Feet.Z - Z.Pos.Z) < 80.f)
+			{
+				if (Z.bSlow) ZoneSpeed = 0.55f;
+				else bSlip = true;
+			}
+		}
+	}
+	P->SetGroundZone(ZoneSpeed, bSlip);
+
+	// jello bounce pads
+	if (BounceFlight > 0.f)
+	{
+		BounceFlight -= Dt;
+		if (BounceFlight <= 0.f || (!M->IsFalling() && BounceFlight < 0.5f))
+		{
+			M->AirControl = 0.85f;
+			BounceFlight = 0.f;
+		}
+	}
+	for (FCwBounce& B : Bounces)
+	{
+		B.Cooldown -= Dt;
+		if (B.Cooldown <= 0.f && !P->IsDead() && FVector::Dist2D(B.Pos, Feet) < B.Radius && Feet.Z < B.Pos.Z + 140.f && Feet.Z > B.Pos.Z - 120.f)
+		{
+			const float G = FMath::Abs(GetWorld()->GetGravityZ()) * M->GravityScale;
+			const float Apex = FMath::Max(B.Apex, Feet.Z + 200.f);
+			const float Vz = FMath::Sqrt(2.f * G * (Apex - Feet.Z));
+			const float TUp = Vz / G;
+			const float TDown = FMath::Sqrt(2.f * FMath::Max(1.f, Apex - (B.Target.Z - 46.f)) / G);
+			FVector H = B.Target - Feet;
+			H.Z = 0.f;
+			const FVector V = H / (TUp + TDown) + FVector(0, 0, Vz);
+			P->LaunchCharacter(V, true, true);
+			M->AirControl = 0.08f;
+			BounceFlight = TUp + TDown + 0.2f;
+			B.Cooldown = 1.0f;
+			if (Combat)
+			{
+				Combat->Ring(B.Pos + FVector(0, 0, 20.f), 60.f, 260.f, 0.4f, FLinearColor(1.f, 0.5f, 0.6f));
+				Combat->Burst(B.Pos + FVector(0, 0, 40.f), FLinearColor(1.f, 0.4f, 0.5f), 12, 500.f, 0.7f, false, 0.8f);
+			}
+			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Bounce"), 0.8f);
+		}
+	}
+
+	// prompts for things you can use
+	Prompt.Empty();
+	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+	{
+		if (LB.IsValid() && FVector::Dist2D(LB->GetActorLocation(), Feet) < 260.f && FMath::Abs(LB->GetActorLocation().Z - Feet.Z) < 170.f)
+		{
+			Prompt = LB->IsReady() ? TEXT("[E] OPEN THE LUNCHBOX")
+				: FString::Printf(TEXT("REFILLING... %d%%"), FMath::RoundToInt(LB->GetRefillFrac() * 100.f));
+		}
+	}
+	if (!DeliPos.IsZero() && FVector::Dist2D(DeliPos, Feet) < 330.f && FMath::Abs(DeliPos.Z - Feet.Z) < 200.f)
+	{
+		Prompt = TEXT("[E] SHOP AT THE DELI COUNTER");
+	}
+}
+
+void ACramwichGameMode::Interact()
+{
+	if (State != ECramwichState::Playing)
+	{
+		return;
+	}
+	ACramwichCharacter* P = GetPlayer();
+	if (!P || P->IsDead())
+	{
+		return;
+	}
+	const FVector Feet = P->GetActorLocation() - FVector(0, 0, 46.f);
+	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+	{
+		if (LB.IsValid() && LB->IsReady() && FVector::Dist2D(LB->GetActorLocation(), Feet) < 260.f && FMath::Abs(LB->GetActorLocation().Z - Feet.Z) < 170.f)
+		{
+			OpenLunchbox(LB.Get());
+			return;
+		}
+	}
+	if (!DeliPos.IsZero() && FVector::Dist2D(DeliPos, Feet) < 330.f && FMath::Abs(DeliPos.Z - Feet.Z) < 200.f)
+	{
+		OpenShop();
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ spawning
+
+bool ACramwichGameMode::FindSpawnPoint(const FVector& Around, float MinR, float MaxR, FVector& Out) const
+{
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CwSpawn), false);
+	if (APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		Q.AddIgnoredActor(Pawn);
+	}
+	for (int32 Try = 0; Try < 10; ++Try)
+	{
+		const float A = FMath::FRandRange(0.f, 2.f * PI);
+		const float R = FMath::FRandRange(MinR, MaxR);
+		FVector P = Around + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R;
+		P.X = FMath::Clamp(P.X, -3450.f, 3450.f);
+		P.Y = FMath::Clamp(P.Y, -2650.f, 2650.f);
+		FHitResult H;
+		const FVector Top(P.X, P.Y, 1900.f);
+		if (GetWorld()->LineTraceSingleByChannel(H, Top, FVector(P.X, P.Y, -300.f), ECC_Visibility, Q))
+		{
+			// the floor or a low surface the crowd can reach: not inside or on top of big props
+			if (H.ImpactNormal.Z > 0.7f && H.ImpactPoint.Z < 260.f)
+			{
+				Out = H.ImpactPoint + FVector(0, 0, 2.f);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+ACramwichEnemy* ACramwichGameMode::SpawnEnemy(EEnemyKind Kind, const FVector& At, bool bElite)
+{
+	FActorSpawnParameters SP;
+	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	const FRotator Rot(0, FMath::FRandRange(0.f, 360.f), 0);
+	ACramwichEnemy* E = GetWorld()->SpawnActor<ACramwichEnemy>(ACramwichEnemy::StaticClass(), At, Rot, SP);
+	if (E)
+	{
+		const float HPScale = (1.f + RunTime / 80.f) * (1.f + 0.35f * BossesBeaten);
+		const float DmgScale = 1.f + RunTime / 260.f;
+		E->Init(Kind, HPScale, DmgScale, bElite);
+		if (ACramwichCharacter* P = GetPlayer())
+		{
+			E->SetActorRotation(FRotator(0, (P->GetActorLocation() - At).Rotation().Yaw, 0));
+		}
+	}
+	return E;
+}
+
+void ACramwichGameMode::TickSpawning(float Dt)
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (!P || P->IsDead() || !Combat)
+	{
+		return;
+	}
+	const FVector PL = P->GetActorLocation();
+	const float T = RunTime;
+	const int32 Cap = FMath::Min(220, 45 + FMath::FloorToInt(T / 2.4f));
+	SpawnBudget += Dt * (1.0f + T / 32.f) * (Boss.IsValid() ? 0.5f : 1.f);
+	int32 Alive = Combat->GetEnemies().Num();
+	int32 Guard = 0;
+	while (SpawnBudget >= 1.f && Alive < Cap && Guard++ < 8)
+	{
+		SpawnBudget -= 1.f;
+		// what comes out of the fridge gets nastier with time
+		const float R = FMath::FRand();
+		EEnemyKind K = EEnemyKind::Gherkin;
+		const float PPickle = FMath::Clamp(0.25f + T / 300.f, 0.25f, 0.5f);
+		const float PSoda = T > 50.f ? FMath::Clamp((T - 50.f) / 600.f, 0.05f, 0.2f) : 0.f;
+		const float PToast = T > 90.f ? FMath::Clamp((T - 90.f) / 700.f, 0.05f, 0.16f) : 0.f;
+		if (R < PSoda) K = EEnemyKind::SodaCan;
+		else if (R < PSoda + PToast) K = EEnemyKind::BurntToast;
+		else if (R < PSoda + PToast + PPickle) K = EEnemyKind::Pickle;
+		FVector At;
+		bool bOk = false;
+		// sometimes out of the pickle jar / soda pack / under the crisper, if that's near
+		if (SpawnMarkers.Num() > 0 && FMath::FRand() < 0.3f)
+		{
+			const FVector M = SpawnMarkers[FMath::RandRange(0, SpawnMarkers.Num() - 1)];
+			const float D = FVector::Dist2D(M, PL);
+			if (D > 900.f && D < 3800.f)
+			{
+				At = M + FVector(FMath::FRandRange(-150.f, 150.f), FMath::FRandRange(-150.f, 150.f), 0.f);
+				bOk = FindSpawnPoint(At, 0.f, 60.f, At);
+			}
+		}
+		if (!bOk)
+		{
+			bOk = FindSpawnPoint(PL, 1300.f, 2300.f, At);
+		}
+		if (bOk && SpawnEnemy(K, At, false))
+		{
+			++Alive;
+		}
+	}
+
+	if (T >= NextEliteTime)
+	{
+		NextEliteTime += FMath::Max(25.f, 50.f - T / 20.f);
+		FVector At;
+		if (FindSpawnPoint(PL, 1300.f, 2000.f, At))
+		{
+			SpawnEnemy(T > 120.f && FMath::RandBool() ? EEnemyKind::SodaCan : EEnemyKind::Pickle, At, true);
+			Notify(TEXT("ELITE INCOMING"), FLinearColor(0.9f, 0.3f, 1.f), false, TEXT("IT DROPS A PILE OF TIPS"), 2.5f);
+			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Warning"), 0.7f);
+		}
+	}
+	if (T >= NextSwarmTime)
+	{
+		NextSwarmTime += 75.f;
+		const int32 N = 18 + FMath::FloorToInt(T / 12.f);
+		for (int32 i = 0; i < N; ++i)
+		{
+			FVector At;
+			const FVector Ring = PL + FVector(1, 0, 0).RotateAngleAxis(360.f * i / N, FVector::UpVector) * 1500.f;
+			if (FindSpawnPoint(Ring, 0.f, 200.f, At))
+			{
+				SpawnEnemy(EEnemyKind::Gherkin, At, false);
+			}
+		}
+		Notify(TEXT("PICKLE PARTY!"), FLinearColor(0.5f, 1.f, 0.3f), true, TEXT("THEY'RE COMING FROM EVERYWHERE"), 2.8f);
+		if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Warning"), 0.9f);
+	}
+	if (T >= NextBossTime && !Boss.IsValid())
+	{
+		NextBossTime += 180.f;
+		FVector At;
+		if (FindSpawnPoint(PL, 1400.f, 1900.f, At))
+		{
+			Boss = SpawnEnemy(EEnemyKind::ClubSandwich, At, false);
+			Notify(TEXT("THE CLUB HAS ARRIVED"), FLinearColor(1.f, 0.3f, 0.2f), true, TEXT("A TRIPLE-DECKER WITH A GRUDGE"), 3.5f);
+			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Boss"), 1.f, 0.f, 0.f);
+			PlayMusic(TEXT("MUS_Boss"));
+			P->AddShake(10.f);
+		}
+	}
+}
+
+void ACramwichGameMode::OnEnemyKilled(ACramwichEnemy* E)
+{
+	if (!E || !Combat)
+	{
+		return;
+	}
+	ACramwichCharacter* P = GetPlayer();
+	const float Luck = P ? P->Stats.Luck : 0.f;
+	const FVector L = E->GetActorLocation() + FVector(0, 0, 20.f);
+	Combat->DropCrumbs(L, E->XPValue);
+	if (E->bBoss)
+	{
+		++BossesBeaten;
+		for (int32 i = 0; i < 12; ++i)
+		{
+			Combat->DropPickup(EPickupKind::Tip, L + FVector(FMath::FRandRange(-120.f, 120.f), FMath::FRandRange(-120.f, 120.f), 40.f), 3.f);
+		}
+		Combat->DropPickup(EPickupKind::Magnet, L, 1.f);
+		Combat->DropPickup(EPickupKind::Jam, L + FVector(80, 0, 0), 1.f);
+		Combat->Ring(L, 80.f, 900.f, 0.8f, FLinearColor(1.f, 0.85f, 0.3f));
+		Notify(TEXT("THE CLUB IS TOAST!"), FLinearColor(1.f, 0.85f, 0.25f), true, TEXT("BOSS DEFEATED  -  LUNCHBOXES REFILLED"), 3.5f);
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+		{
+			if (LB.IsValid()) LB->ResetBox();
+		}
+		PlayMusic(TEXT("MUS_Run"));
+		if (P) P->AddShake(12.f);
+		return;
+	}
+	if (E->bElite)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Combat->DropPickup(EPickupKind::Tip, L + FVector(FMath::FRandRange(-60.f, 60.f), FMath::FRandRange(-60.f, 60.f), 30.f), 1.f);
+		}
+		if (FMath::FRand() < 0.35f) Combat->DropPickup(EPickupKind::Jam, L, 1.f);
+		return;
+	}
+	const float R = FMath::FRand();
+	if (R < 0.045f + Luck * 0.05f)
+	{
+		Combat->DropPickup(EPickupKind::Tip, L, 1.f);
+	}
+	else if (R < 0.055f + Luck * 0.05f)
+	{
+		Combat->DropPickup(EPickupKind::Jam, L, 1.f);
+	}
+	else if (R < 0.058f + Luck * 0.05f && Combat->CountPickups(EPickupKind::Magnet) == 0)
+	{
+		Combat->DropPickup(EPickupKind::Magnet, L, 1.f);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ cards
+
+ERarity ACramwichGameMode::RollRarity(bool bLunchbox) const
+{
+	const ACramwichCharacter* P = GetPlayer();
+	const float Luck = P ? P->Stats.Luck : 0.f;
+	float W[5] = { 60.f, 26.f, 10.f, 3.5f, 0.8f };
+	for (int32 i = 1; i < 5; ++i)
+	{
+		W[i] *= 1.f + Luck * 2.5f + RunTime / 600.f;
+	}
+	if (bLunchbox)
+	{
+		W[0] = W[1] = 0.f;
+		W[3] *= 1.6f;
+		W[4] *= 2.f;
+	}
+	float Sum = 0.f;
+	for (float X : W) Sum += X;
+	float R = FMath::FRand() * Sum;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		R -= W[i];
+		if (R <= 0.f) return (ERarity)i;
+	}
+	return ERarity::Common;
+}
+
+void ACramwichGameMode::GenerateOffers(bool bLunchbox)
+{
+	Offers.Reset();
+	bLunchboxOffer = bLunchbox;
+	ACramwichCharacter* P = GetPlayer();
+	if (!P)
+	{
+		return;
+	}
+	struct FCand { FUpgradeOffer O; float W; };
+	TArray<FCand> Pool;
+	int32 OwnedFillings = 0;
+	for (int32 F = 0; F < (int32)EFilling::MAX; ++F)
+	{
+		OwnedFillings += P->FillingLevel[F] > 0;
+	}
+	if (P->ToothpickLevel < Cramwich::ToothpickInfo().MaxLevel)
+	{
+		FUpgradeOffer O; O.Kind = EUpgradeKind::Toothpick; O.CurrentLevel = P->ToothpickLevel;
+		Pool.Add({ O, 1.1f });
+	}
+	for (int32 F = 0; F < (int32)EFilling::MAX; ++F)
+	{
+		const int32 Lv = P->FillingLevel[F];
+		if (Lv >= Cramwich::FillingInfo((EFilling)F).MaxLevel) continue;
+		if (Lv == 0 && OwnedFillings >= 4) continue; // four fillings per sandwich
+		FUpgradeOffer O; O.Kind = EUpgradeKind::Filling; O.Index = F; O.CurrentLevel = Lv;
+		Pool.Add({ O, Lv > 0 ? 1.7f : 1.3f });
+	}
+	for (int32 C = 0; C < (int32)ECondiment::MAX; ++C)
+	{
+		const int32 Lv = P->CondimentLevel[C];
+		if (Lv >= Cramwich::CondimentInfo((ECondiment)C).MaxLevel) continue;
+		FUpgradeOffer O; O.Kind = EUpgradeKind::Condiment; O.Index = C; O.CurrentLevel = Lv;
+		Pool.Add({ O, 0.55f });
+	}
+	const int32 Want = FMath::Min(3, Pool.Num());
+	// early on, make sure a filling is on the table so the sandwich starts stacking
+	if (OwnedFillings < 2)
+	{
+		TArray<int32> FillIdx;
+		for (int32 i = 0; i < Pool.Num(); ++i)
+		{
+			if (Pool[i].O.Kind == EUpgradeKind::Filling) FillIdx.Add(i);
+		}
+		if (FillIdx.Num() > 0)
+		{
+			const int32 Pick = FillIdx[FMath::RandRange(0, FillIdx.Num() - 1)];
+			Offers.Add(Pool[Pick].O);
+			Pool.RemoveAt(Pick);
+		}
+	}
+	while (Offers.Num() < Want && Pool.Num() > 0)
+	{
+		float Sum = 0.f;
+		for (const FCand& C : Pool) Sum += C.W;
+		float R = FMath::FRand() * Sum;
+		int32 Pick = 0;
+		for (int32 i = 0; i < Pool.Num(); ++i)
+		{
+			R -= Pool[i].W;
+			if (R <= 0.f) { Pick = i; break; }
+		}
+		Offers.Add(Pool[Pick].O);
+		Pool.RemoveAt(Pick);
+	}
+	for (FUpgradeOffer& O : Offers)
+	{
+		O.Rarity = RollRarity(bLunchbox);
+	}
+	OfferShownAt = RealTime();
+}
+
+void ACramwichGameMode::RequestLevelUp()
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (!P || P->PendingLevelUps <= 0)
+	{
+		return;
+	}
+	P->PendingLevelUps--;
+	GenerateOffers(false);
+	if (Offers.Num() == 0)
+	{
+		P->Heal(25.f);
+		return;
+	}
+	if (Combat)
+	{
+		Combat->Ring(P->GetActorLocation() - FVector(0, 0, 40.f), 40.f, 400.f, 0.5f, FLinearColor(0.4f, 0.9f, 1.f));
+	}
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_LevelUp"), 0.8f, 0.f, 0.f);
+	SetState(ECramwichState::LevelUp);
+}
+
+void ACramwichGameMode::OpenLunchbox(ACramwichLunchbox* Box)
+{
+	if (Box)
+	{
+		Box->Open();
+	}
+	GenerateOffers(true);
+	if (Offers.Num() > 0)
+	{
+		SetState(ECramwichState::LevelUp);
+	}
+}
+
+void ACramwichGameMode::ChooseOffer(int32 Index)
+{
+	if (State != ECramwichState::LevelUp || !Offers.IsValidIndex(Index) || RealTime() - OfferShownAt < 0.3f)
+	{
+		return;
+	}
+	ACramwichCharacter* P = GetPlayer();
+	if (!P)
+	{
+		return;
+	}
+	const FUpgradeOffer O = Offers[Index];
+	P->ApplyOffer(O);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
+	const int32 NewLv = O.CurrentLevel + 1;
+	Notify(FString::Printf(TEXT("%s  LV %d"), *Cramwich::OfferName(O), NewLv), Cramwich::RarityColor(O.Rarity), false,
+		O.Kind == EUpgradeKind::Filling ? TEXT("+1 LAYER") : TEXT(""), 2.f);
+	if (P->PendingLevelUps > 0)
+	{
+		P->PendingLevelUps--;
+		GenerateOffers(false);
+		SetState(ECramwichState::LevelUp);
+		if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_LevelUp"), 0.6f, 0.f, 0.f);
+	}
+	else
+	{
+		SetState(ECramwichState::Playing);
+	}
+}
+
+void ACramwichGameMode::Reroll()
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (State != ECramwichState::LevelUp || !P || P->Rerolls <= 0)
+	{
+		return;
+	}
+	P->Rerolls--;
+	GenerateOffers(bLunchboxOffer);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Hover"), 0.8f, 0.f, 0.f);
+}
+
+void ACramwichGameMode::SkipOffer()
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (State != ECramwichState::LevelUp || !P || RealTime() - OfferShownAt < 0.3f)
+	{
+		return;
+	}
+	// skipping is worth a little: a bite of bread and a couple of tips
+	P->Heal(P->Stats.MaxHP * 0.15f);
+	P->Tips += 3;
+	if (P->PendingLevelUps > 0)
+	{
+		P->PendingLevelUps--;
+		GenerateOffers(false);
+		SetState(ECramwichState::LevelUp);
+	}
+	else
+	{
+		SetState(ECramwichState::Playing);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ deli counter
+
+void ACramwichGameMode::BuildShop()
+{
+	if (ShopItems.Num() > 0)
+	{
+		return;
+	}
+	ShopItems = {
+		{ TEXT("FRESH BREAD"), TEXT("Toast"), TEXT("HEAL 50% HP"), 8 },
+		{ TEXT("SHARPENED PICK"), TEXT("Toothpick"), TEXT("+15% TOOTHPICK DAMAGE"), 12 },
+		{ TEXT("BIGGER TIP JAR"), TEXT("TipCoin"), TEXT("+1 TIP PER CAP"), 15 },
+		{ TEXT("FRIDGE MAGNET"), TEXT("Magnet"), TEXT("PULL EVERY CRUMB IN"), 6 },
+		{ TEXT("FRESH DEAL"), TEXT("Cookie"), TEXT("+1 CARD REROLL"), 5 },
+		{ TEXT("MYSTERY LUNCHBOX"), TEXT("Lunchbox"), TEXT("PICK A RARE+ CARD"), 25 },
+	};
+}
+
+void ACramwichGameMode::OpenShop()
+{
+	BuildShop();
+	SetState(ECramwichState::Shop);
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Buy"), 0.6f, 0.f, 0.f);
+}
+
+void ACramwichGameMode::CloseShop()
+{
+	if (State == ECramwichState::Shop)
+	{
+		SetState(ECramwichState::Playing);
+	}
+}
+
+void ACramwichGameMode::Buy(int32 Index)
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (State != ECramwichState::Shop || !P || !ShopItems.IsValidIndex(Index) || RealTime() - OfferShownAt < 0.25f)
+	{
+		return;
+	}
+	FCwShopItem& It = ShopItems[Index];
+	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+	if (P->Tips < It.Price)
+	{
+		if (GI) GI->PlaySfx(TEXT("SFX_Hurt"), 0.4f, 0.f, 0.f);
+		return;
+	}
+	P->Tips -= It.Price;
+	It.Bought++;
+	if (GI) GI->PlaySfx(TEXT("SFX_Buy"), 0.9f, 0.f, 0.f);
+	switch (Index)
+	{
+	case 0: P->Heal(P->Stats.MaxHP * 0.5f); It.Price += 4; break;
+	case 1: P->ShopDamageBonus += 0.15f; It.Price += 8; break;
+	case 2: P->Stats.TipBonus += 1; It.Price += 12; break;
+	case 3: if (Combat) Combat->MagnetizeAll(); break;
+	case 4: P->Rerolls += 1; It.Price += 3; break;
+	case 5:
+		It.Price += 15;
+		GenerateOffers(true);
+		SetState(ECramwichState::LevelUp);
+		return;
+	default: break;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ messages, music, filter
+
+void ACramwichGameMode::Notify(const FString& Text, const FLinearColor& Color, bool bBig, const FString& Sub, float Life)
+{
+	FCwNotice N;
+	N.Text = Text;
+	N.Sub = Sub;
+	N.Color = Color;
+	N.bBig = bBig;
+	N.Life = Life;
+	if (bBig)
+	{
+		Notices.RemoveAll([](const FCwNotice& X) { return X.bBig; });
+	}
+	Notices.Add(N);
+	while (Notices.Num() > 6)
+	{
+		Notices.RemoveAt(0);
+	}
+}
+
+void ACramwichGameMode::PlayMusic(const FString& Name)
+{
+	if (CurrentMusic == Name)
+	{
+		return;
+	}
+	CurrentMusic = Name;
+	if (Music)
+	{
+		Music->FadeOut(0.8f, 0.f);
+		Music = nullptr;
+	}
+	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+	USoundBase* S = GI ? GI->Load<USoundBase>(Cramwich::SoundPath(Name)) : nullptr;
+	if (!S)
+	{
+		return;
+	}
+	const float Vol = (GI && GI->GetSave()) ? GI->GetSave()->MusicVolume : 0.6f;
+	Music = UGameplayStatics::CreateSound2D(this, S, FMath::Max(Vol, 0.001f), 1.f, 0.f, nullptr, false, true);
+	if (Music)
+	{
+		Music->bIsUISound = true; // keeps playing under the pause menu
+		Music->FadeIn(0.8f, FMath::Max(Vol, 0.001f));
+	}
+}
+
+void ACramwichGameMode::SetMusicVolume(float V)
+{
+	if (Music)
+	{
+		Music->SetVolumeMultiplier(FMath::Max(V, 0.001f));
+	}
+}
+
+void ACramwichGameMode::ApplyRetroSettings()
+{
+	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+	UCramwichSave* S = GI ? GI->GetSave() : nullptr;
+	APostProcessVolume* PPV = nullptr;
+	for (TActorIterator<APostProcessVolume> It(GetWorld()); It; ++It)
+	{
+		if (It->bUnbound)
+		{
+			PPV = *It;
+			break;
+		}
+	}
+	if (!PPV)
+	{
+		PPV = GetWorld()->SpawnActor<APostProcessVolume>();
+		PPV->bUnbound = true;
+	}
+	if (!RetroMID)
+	{
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Cramwich/Materials/M_PP_Retro.M_PP_Retro"));
+		if (!Base)
+		{
+			return;
+		}
+		RetroMID = UMaterialInstanceDynamic::Create(Base, this);
+		PPV->Settings.WeightedBlendables.Array.Add(FWeightedBlendable(1.f, RetroMID));
+	}
+	const int32 Mode = S ? S->RetroMode : 0;
+	const float Lines = S ? (float)S->PixelLines : 270.f;
+	for (FWeightedBlendable& B : PPV->Settings.WeightedBlendables.Array)
+	{
+		if (B.Object == RetroMID)
+		{
+			B.Weight = Mode == 2 ? 0.f : 1.f;
+		}
+	}
+	if (Mode == 0)
+	{
+		RetroMID->SetScalarParameterValue(TEXT("PixelLines"), Lines);
+		RetroMID->SetScalarParameterValue(TEXT("Levels"), 28.f);
+		RetroMID->SetScalarParameterValue(TEXT("Dither"), 0.55f);
+		RetroMID->SetScalarParameterValue(TEXT("Scanline"), 0.10f);
+		RetroMID->SetScalarParameterValue(TEXT("Aberration"), 0.7f);
+		RetroMID->SetScalarParameterValue(TEXT("Vignette"), 0.38f);
+	}
+	else
+	{
+		// lite: keep the outlines and colour, drop the chunky pixels and CRT lines
+		RetroMID->SetScalarParameterValue(TEXT("PixelLines"), 0.f);
+		RetroMID->SetScalarParameterValue(TEXT("Levels"), 64.f);
+		RetroMID->SetScalarParameterValue(TEXT("Dither"), 0.15f);
+		RetroMID->SetScalarParameterValue(TEXT("Scanline"), 0.f);
+		RetroMID->SetScalarParameterValue(TEXT("Aberration"), 0.2f);
+		RetroMID->SetScalarParameterValue(TEXT("Vignette"), 0.3f);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ test autopilot (-cramwichtest)
+
+void ACramwichGameMode::TestShot(const FString& Name)
+{
+	const FString Dir = FPaths::ProjectSavedDir() / TEXT("Screenshots/Cramwich");
+	FScreenshotRequest::RequestScreenshot(Dir / Name + TEXT(".png"), true, false);
+	UE_LOG(LogTemp, Display, TEXT("[Cramwich] screenshot %s  state=%d  t=%.1f  enemies=%d  fps=%.1f"), *Name, (int32)State, RunTime,
+		GetAliveEnemies(), FpsTime > 0.0 ? FpsFrames / FpsTime : 0.0);
+}
+
+int32 ACramwichGameMode::GetPendingCompiles() const
+{
+#if WITH_EDITOR
+	return (GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0) + FAssetCompilingManager::Get().GetNumRemainingAssets();
+#else
+	return 0;
+#endif
+}
+
+void ACramwichGameMode::TickTest(float Dt)
+{
+	// hold the script until every shader and texture is compiled, so screenshots show real materials
+	if (const int32 Pending = GetPendingCompiles(); Pending > 0)
+	{
+		static double LastLog = 0.0;
+		if (FPlatformTime::Seconds() - LastLog > 10.0)
+		{
+			LastLog = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] test waiting for %d shader/asset jobs"), Pending);
+		}
+		return;
+	}
+	const float Prev = TestTime;
+	TestTime += Dt;
+	auto At = [&](float T) { return Prev < T && TestTime >= T; };
+	ACramwichCharacter* P = GetPlayer();
+	if (P && State == ECramwichState::Playing && !P->IsDead() && TestTime < 37.f)
+	{
+		P->HP = FMath::Max(P->HP, P->Stats.MaxHP * 0.6f); // the bot can't die before the death shot
+	}
+	// level-ups from kills would freeze the script on the card screen: take the first card, except while the
+	// card screen is the thing being photographed
+	const bool bWantCards = TestTime >= 21.f && TestTime < 23.5f;
+	// and keep the run screenshots free of a card screen that just popped up
+	const bool bQuietShot = (TestTime > 18.5f && TestTime < 20.5f) || (TestTime > 29.f && TestTime < 31.5f);
+	if (P && bQuietShot)
+	{
+		P->XP = 0.f;
+		P->PendingLevelUps = 0;
+	}
+	if (State == ECramwichState::LevelUp && !bWantCards && (bQuietShot || RealTime() - OfferShownAt > 0.3f))
+	{
+		ChooseOffer(0);
+	}
+	if (TestTime > 9.5f && TestTime < 14.f)
+	{
+		// look for anything with a broken transform (the renderer warns about these)
+		static int32 Reported = 0;
+		for (TObjectIterator<UPrimitiveComponent> It; It && Reported < 6; ++It)
+		{
+			UPrimitiveComponent* Prim = *It;
+			if (!Prim || Prim->GetWorld() != GetWorld() || !Prim->IsRegistered())
+			{
+				continue;
+			}
+			const FTransform& Xf = Prim->GetComponentTransform();
+			const FVector L = Xf.GetLocation();
+			const bool bBad = Xf.ContainsNaN() || L.GetAbsMax() > 1.0e6 || Xf.GetScale3D().GetAbsMin() < 1.0e-5 || Xf.GetScale3D().GetAbsMax() > 1000.0;
+			if (bBad)
+			{
+				++Reported;
+				UE_LOG(LogTemp, Warning, TEXT("[Cramwich] bad transform: %s.%s loc=%s scale=%s"), *GetNameSafe(Prim->GetOwner()), *Prim->GetName(),
+					*L.ToString(), *Xf.GetScale3D().ToString());
+			}
+		}
+	}
+	if (At(3.f)) TestShot(TEXT("01_title"));
+	if (At(4.f)) StartRun();
+	if (At(9.f)) { FpsTime = 0.0; FpsFrames = 0; TestShot(TEXT("02_run")); }
+	if (At(10.f) && P)
+	{
+		// a starter build so the stack and every weapon show up
+		const EFilling Build[] = { EFilling::Lettuce, EFilling::Tomato, EFilling::Pickle, EFilling::Ham, EFilling::Lettuce, EFilling::Tomato,
+			EFilling::Pickle, EFilling::Ham };
+		for (EFilling F : Build)
+		{
+			FUpgradeOffer O; O.Kind = EUpgradeKind::Filling; O.Index = (uint8)F; O.CurrentLevel = P->FillingLevel[(int32)F]; O.Rarity = ERarity::Rare;
+			P->ApplyOffer(O);
+		}
+		P->PendingLevelUps = 0;
+		RunTime = 100.f; // skip ahead so the crowd is a real crowd
+		NextEliteTime = 101.f;
+	}
+	if (At(20.f)) TestShot(TEXT("03_stack_combat"));
+	if (At(21.f) && P) { P->PendingLevelUps = 1; }
+	if (At(22.5f)) TestShot(TEXT("04_levelup"));
+	if (At(23.5f)) ChooseOffer(0);
+	if (At(24.f)) { NextBossTime = RunTime; }
+	if (At(30.4f) && P && Boss.IsValid())
+	{
+		// bring the boss into frame for the shot
+		const FVector Fwd = P->GetControlRotation().Vector().GetSafeNormal2D();
+		Boss->SetActorLocation(P->GetActorLocation() + Fwd * 700.f + FVector(0, 0, 80.f));
+	}
+	if (At(31.f)) TestShot(TEXT("05_boss"));
+	if (At(32.f)) { BuildShop(); if (P) P->Tips += 40; OpenShop(); }
+	if (At(33.5f)) TestShot(TEXT("06_shop"));
+	if (At(34.f)) CloseShop();
+	if (At(34.5f)) TogglePause();
+	if (At(35.5f)) TestShot(TEXT("07_pause"));
+	if (At(36.f)) TogglePause();
+	if (At(37.f) && P)
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] play fps avg %.1f over %.1fs, enemies %d, kills %d, level %d, layers %d"),
+			FpsTime > 0.0 ? FpsFrames / FpsTime : 0.0, FpsTime, GetAliveEnemies(), Combat ? Combat->Kills : 0, P->Level, P->NumLayers());
+		P->bAutoPilot = false;
+		P->DebugKill();
+	}
+	if (At(41.5f)) TestShot(TEXT("08_gameover"));
+	if (At(43.f))
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] test done"));
+		FPlatformMisc::RequestExit(false);
+	}
+}

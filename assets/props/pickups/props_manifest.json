@@ -1,0 +1,204 @@
+{
+ "props": [
+  {
+   "name": "SM_Crumb",
+   "fbx": "meshes/SM_Crumb.fbx",
+   "materials": [
+    "M_Crumb",
+    "M_CrumbCrust"
+   ],
+   "tris": 56
+  },
+  {
+   "name": "SM_Crouton",
+   "fbx": "meshes/SM_Crouton.fbx",
+   "materials": [
+    "M_Crouton"
+   ],
+   "tris": 44
+  },
+  {
+   "name": "SM_TipCoin",
+   "fbx": "meshes/SM_TipCoin.fbx",
+   "materials": [
+    "M_CapTop",
+    "M_CapGold"
+   ],
+   "tris": 68
+  },
+  {
+   "name": "SM_JamPacket",
+   "fbx": "meshes/SM_JamPacket.fbx",
+   "materials": [
+    "M_JamPacket"
+   ],
+   "tris": 44
+  },
+  {
+   "name": "SM_Magnet",
+   "fbx": "meshes/SM_Magnet.fbx",
+   "materials": [
+    "M_MagnetRed",
+    "M_MagnetTip"
+   ],
+   "tris": 116
+  },
+  {
+   "name": "SM_Toothpick",
+   "fbx": "meshes/SM_Toothpick.fbx",
+   "materials": [
+    "M_Toothpick",
+    "M_Frill"
+   ],
+   "tris": 132
+  },
+  {
+   "name": "SM_TomatoSlice",
+   "fbx": "meshes/SM_TomatoSlice.fbx",
+   "materials": [
+    "M_TomatoSlice",
+    "M_TomatoSkin"
+   ],
+   "tris": 44
+  },
+  {
+   "name": "SM_Splat",
+   "fbx": "meshes/SM_Splat.fbx",
+   "materials": [
+    "M_Splat"
+   ],
+   "tris": 16
+  },
+  {
+   "name": "SM_Ring",
+   "fbx": "meshes/SM_Ring.fbx",
+   "materials": [
+    "M_Glow"
+   ],
+   "tris": 192
+  },
+  {
+   "name": "SM_Cube",
+   "fbx": "meshes/SM_Cube.fbx",
+   "materials": [
+    "M_Glow"
+   ],
+   "tris": 12
+  },
+  {
+   "name": "SM_Bubble",
+   "fbx": "meshes/SM_Bubble.fbx",
+   "materials": [
+    "M_Cheese"
+   ],
+   "tris": 20
+  }
+ ],
+ "materials": {
+  "M_Crumb": {
+   "texture": "T_Crumb.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CrumbCrust": {
+   "texture": "T_CrumbCrust.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Crouton": {
+   "texture": "T_Crouton.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapGold": {
+   "texture": "T_CapGold.png",
+   "rough": 0.25,
+   "metal": 0.85,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_CapTop": {
+   "texture": "T_CapTop.png",
+   "rough": 0.25,
+   "metal": 0.85,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_JamPacket": {
+   "texture": "T_JamPacket.png",
+   "rough": 0.3,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MagnetRed": {
+   "texture": "T_MagnetRed.png",
+   "rough": 0.35,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_MagnetTip": {
+   "texture": "T_MagnetTip.png",
+   "rough": 0.25,
+   "metal": 0.9,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Toothpick": {
+   "texture": "T_Toothpick.png",
+   "rough": 0.8,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Frill": {
+   "texture": "T_Frill.png",
+   "rough": 0.4,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_TomatoSlice": {
+   "texture": "T_TomatoSlice.png",
+   "rough": 0.3,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_TomatoSkin": {
+   "texture": "T_TomatoSkin.png",
+   "rough": 0.3,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Splat": {
+   "texture": "T_Splat.png",
+   "rough": 0.15,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 0.0
+  },
+  "M_Glow": {
+   "texture": "T_Glow.png",
+   "rough": 1.0,
+   "metal": 0.0,
+   "alpha": 1.0,
+   "emit": 4.0
+  },
+  "M_Cheese": {
+   "texture": "T_Cheese.png",
+   "rough": 0.2,
+   "metal": 0.0,
+   "alpha": 0.35,
+   "emit": 0.0
+  }
+ }
+}
