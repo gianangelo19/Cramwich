@@ -8,10 +8,11 @@ The arena the sandwich plays in: the bottom shelf of a fridge, at the scale of a
 
 | | |
 |---|---|
-| Floor | 72 m x 56 m, with the glass shelf (ceiling) 22 m up |
-| Props | 84 meshes, about 30,000 triangles |
-| Textures | 80 pixel textures (16-128 px), nearest filtering |
-| Gameplay | 4 lunchboxes, 3 jello bounce pads, 7 enemy spawn points, slow and slippery zones |
+| Floor | 120 m x 92 m (the first version was 72 m x 56 m), with the glass shelf (ceiling) 26 m up |
+| Elevation | A 2.8 m ice glacier, a 2.2 m broccoli bluff, 5 snowbanks and 14 frost hills, plus climbable cake, lasagna, tupperware and mushroom landmarks |
+| Props | 141 meshes, about 77,000 triangles |
+| Textures | 114 pixel textures (16-128 px), nearest filtering |
+| Gameplay | 6 lunchboxes, 5 jello bounce pads, 12 enemy spawn points, slow and slippery zones |
 
 ## Files
 
@@ -23,7 +24,7 @@ The arena the sandwich plays in: the bottom shelf of a fridge, at the scale of a
 | `markers.json` | Player start, spawns, lunchboxes, bounce pads, hazard zones and the Deli rat, in Blender meters and Unreal centimeters |
 | `stats.json` | Triangle and object counts |
 | `textures/` | The pixel textures |
-| `previews/` | The renders used in the PDF (with the characters placed in for scale) |
+| `previews/` | The renders used in the PDF (with the characters placed in for scale). `before_72x56_topdown.png` is the first, smaller map, kept for the PDF's before/after page |
 
 ## Zones
 
@@ -32,12 +33,18 @@ The arena the sandwich plays in: the bottom shelf of a fridge, at the scale of a
 3. **Milk Carton Climb**: butter (1.1 m), eggs (1.8 m), cheddar (2.8 m), then the milk carton (4.2 m). Lunchbox 02 is on the carton
 4. **Jam Jar Tunnel**: a jar on its side you can run through, with a sticky floor. Lunchbox 04 is inside
 5. **Leftovers Corner**: a pizza slice leaning on a takeout box makes a ramp
-6. **Door Bin Balcony**: a 40 m ledge on the door, reached from the orange jello pad. Lunchbox 03 is in it
+6. **Door Bin Balcony**: a 52 m ledge on the door, reached from the orange jello pad. Lunchbox 03 is in it
 7. **Deli Counter**: the rat's shop
 8. **Pickle Jar**: spawner for the pickle runners
 9. **Soda Six-Pack**: spawner for the soda can brutes
-10. **Broccoli Grove**: broccoli trees in the frost drifts
-11. **Ice Field**: half-buried ice cubes and frozen peas
+10. **Broccoli Bluff**: a 2.2 m frost mesa with ice cliffs and broccoli trees on top, two ramps up, a wave spawn on top
+11. **The Glacier**: a 2.8 m ice mesa with a slippery top, frozen peas and ice shards, two ramps up
+12. **Cake Hill**: two cake tiers (2.65 m and 4.55 m), a wafer ramp and a macaron step, or the purple jello pad. Lunchbox 05 is on top
+13. **Lasagna Dish**: a noodle ramp up to a 2.3 m plateau of lasagna portions
+14. **Tupperware Terraces**: a celery ramp, then three stacked lids (1.7, 3.3, 4.9 m), or the blue jello pad. Lunchbox 06 is on top
+15. **Fallen Juice Bottle**: a 10 m bottle on its side and a slippery juice spill
+16. **Mushroom Steps**: five mushroom caps from 0.9 m to 3.3 m to hop up
+17. **Snowbanks**: frost ridges south of the plaza, with passes between them
 
 ## Importing into Unreal Engine 5
 

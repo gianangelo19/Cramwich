@@ -66,13 +66,16 @@ def spawn(folder, name, loc, face, clip="Idle", frame=1, scale=1.0):
 
 CAST = [
     ("toast", "Toast", (-2.0, -9.0, 0.0), (-6, 4), "Run", 3),
-    ("pickle", "Pickle", (-25.5, -2.5, 0.0), (-2, -9), "Run", 2),
-    ("pickle", "Pickle", (-24.0, -5.0, 0.0), (-2, -9), "Run", 6),
-    ("pickle", "Pickle", (-23.0, -0.5, 0.0), (-2, -9), "Run", 9),
+    ("pickle", "Pickle", (-49.5, 1.0, 0.0), (-2, -9), "Run", 2),
+    ("pickle", "Pickle", (-48.0, -1.5, 0.0), (-2, -9), "Run", 6),
+    ("pickle", "Pickle", (-47.0, 3.0, 0.0), (-2, -9), "Run", 9),
     ("pickle", "Pickle", (-5.5, -5.5, 0.0), (-2, -9), "Attack", 6),
     ("pickle", "Pickle", (1.5, -6.0, 0.0), (-2, -9), "Run", 4),
-    ("soda_can", "SodaCan", (26.5, 2.5, 0.0), (-2, -9), "Run", 5),
-    ("club_sandwich", "ClubSandwich", (18.2, 20.9, 4.2), (10, 0), "Idle", 1),
+    ("pickle", "Pickle", (-24.5, -7.4, 1.33), (-35, -6), "Run", 5),
+    ("pickle", "Pickle", (47.5, -27.5, 2.8), (30, -20), "Run", 7),
+    ("soda_can", "SodaCan", (50.5, 4.5, 0.0), (-2, -9), "Run", 5),
+    ("soda_can", "SodaCan", (34.0, 7.0, 0.0), (20, 0), "Run", 2),
+    ("club_sandwich", "ClubSandwich", (21.2, 35.9, 4.2), (13, 15), "Idle", 1),
 ]
 arms = [spawn(*c) for c in CAST]
 sc.frame_set(1)
@@ -115,8 +118,8 @@ def light(name, kind, energy, rot=(0, 0, 0), loc=(0, 0, 0), color=(1, 1, 1), sha
 
 light("Key", 'SUN', 2.9, (38, 0, -28), color=(0.97, 0.99, 1.0), angle=rad(2.5))
 light("Fill", 'SUN', 0.7, (60, 0, 150), color=(1.0, 0.93, 0.86), shadow=False)
-light("FridgeLamp", 'AREA', 9000, (90, 0, 0), (-14, 25.6, 19.4), color=(0.88, 0.95, 1.0), shape='RECTANGLE', size=6, size_y=1.4)
-light("ChestGlow_01", 'POINT', 250, loc=(-21.0, 19.0, 7.3), color=(1.0, 0.8, 0.35), shadow=False)
+light("FridgeLamp", 'AREA', 9000, (90, 0, 0), (-24, 43.6, 23.4), color=(0.88, 0.95, 1.0), shape='RECTANGLE', size=6, size_y=1.4)
+light("ChestGlow_01", 'POINT', 250, loc=(-45.0, 37.0, 7.3), color=(1.0, 0.8, 0.35), shadow=False)
 
 # the shell and ceiling don't block the sun in previews (in Unreal the team lights it themselves)
 for name in ("SM_Fridge_Walls", "SM_Fridge_Door", "SM_GlassShelf", "SM_UpperShelf_Groceries",
@@ -127,7 +130,7 @@ cam_data = bpy.data.cameras.new("PreviewCam")
 cam = bpy.data.objects.new("PreviewCam", cam_data)
 sc.collection.objects.link(cam)
 sc.camera = cam
-cam_data.clip_end = 500
+cam_data.clip_end = 700
 
 
 def show(names, on):
@@ -150,22 +153,28 @@ def frame(loc, target, lens=28, ortho=None):
 
 # name, title, cam, target, lens, hidden collections, (w, h), pixel factor
 CUT = ["Ceiling", "Fridge_Door"]
+TOP_ORTHO, TOP_RES = 128, (1600, 1250)     # floor + 4 m border each side; 12.5 px per metre
 SHOTS = [
-    ("00_hero", (19, -47, 31), (-1, 2, 0), 26, CUT + ["Door_Bins"], (1280, 720), 2),
-    ("01_map_topdown", (0, 0, 80), (0, 0, 0), None, CUT + ["Cast"], (1560, 1200), 1),
-    ("02_overview_back", (31, -23, 15), (-14, 12, 1), 20, ["Cast"], (1280, 720), 2),
-    ("03_crisper", (-3, -5, 9.5), (-20, 13, 3), 24, [], (1280, 720), 2),
-    ("04_milk_climb", (1.5, -1.5, 7), (17, 15, 2.5), 26, [], (1280, 720), 2),
-    ("05_jam_tunnel", (-11.5, -9.5, 3.6), (-24.5, -12.8, 1.6), 30, [], (1280, 720), 2),
-    ("06_leftovers", (11, -5, 7.5), (23, -15.5, 2.0), 28, [], (1280, 720), 2),
-    ("07_door_bin", (15, -14, 11), (2, -26, 5.0), 22, ["Ceiling"], (1280, 720), 2),
-    ("08_deli", (7.5, 12.5, 4.5), (1, 23, 2.8), 30, [], (1280, 720), 2),
-    ("09_pickle_jar", (-19.5, -6.5, 5), (-30, -1.5, 2.4), 30, [], (1280, 720), 2),
-    ("10_soda_pack", (20.5, -2, 5), (31, 4.5, 2.0), 30, [], (1280, 720), 2),
-    ("11_grove", (-7, -12, 5.5), (-25, -22.5, 2), 26, [], (1280, 720), 2),
-    ("12_ice_field", (34, -14, 6), (22, -25, 0.3), 28, [], (1280, 720), 2),
+    ("00_hero", (30, -80, 52), (0, 2, 0), 22, CUT + ["Door_Bins"], (1280, 720), 2),
+    ("01_map_topdown", (0, 0, 90), (0, 0, 0), None, CUT + ["Cast"], TOP_RES, 1),
+    ("02_overview_back", (52, -38, 22), (-24, 20, 1), 20, ["Cast"], (1280, 720), 2),
+    ("03_crisper", (-27, 13, 9.5), (-44, 31, 3), 24, [], (1280, 720), 2),
+    ("04_milk_climb", (4.5, 13.5, 7), (20, 30, 2.5), 26, [], (1280, 720), 2),
+    ("05_jam_tunnel", (-24.5, -20.5, 3.6), (-37.5, -23.8, 1.6), 30, [], (1280, 720), 2),
+    ("06_leftovers", (12, -19, 7.5), (24, -29.5, 2.0), 28, [], (1280, 720), 2),
+    ("07_door_bin", (15, -32, 11), (2, -44, 5.0), 22, ["Ceiling"], (1280, 720), 2),
+    ("08_deli", (-3.5, 28.5, 4.5), (-10, 39, 2.8), 30, [], (1280, 720), 2),
+    ("09_pickle_jar", (-43.5, -3, 5), (-54, 2, 2.4), 30, [], (1280, 720), 2),
+    ("10_soda_pack", (44.5, 0, 5), (55, 6.5, 2.0), 30, [], (1280, 720), 2),
+    ("11_bluff", (-35, -31, 5.5), (-53, -39, 2.0), 24, [], (1280, 720), 2),
+    ("12_glacier", (28, -14, 10), (51, -32, 2), 24, [], (1280, 720), 2),
     ("13_player_eye", (-1.0, -12.4, 2.0), (-4.3, -1.3, 0.9), 30, [], (1280, 720), 2),
-    ("14_carton_view", (23.5, 22.5, 7.6), (-2, -6, 0.5), 30, [], (1280, 720), 2),
+    ("14_carton_view", (26.5, 37.5, 7.6), (-2, -6, 0.5), 30, [], (1280, 720), 2),
+    ("15_cake_hill", (28, 14, 9), (44, 31, 3), 26, [], (1280, 720), 2),
+    ("16_lasagna", (-4, 1, 7), (-14, 16, 1.5), 26, [], (1280, 720), 2),
+    ("17_tupperware", (-17, 6, 8), (-35, -6, 2.5), 26, [], (1280, 720), 2),
+    ("18_mushrooms", (-8, -22, 6), (-22, -34, 1.5), 26, [], (1280, 720), 2),
+    ("19_juice_spill", (35, -13, 5), (37.5, 3, 1.5), 26, [], (1280, 720), 2),
 ]
 
 want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -175,7 +184,7 @@ for name, cam_loc, tgt, lens, hidden, res, px in SHOTS:
         continue
     show([c.name for c in bpy.data.collections if c.name in vl.layer_collection.children], True)
     show(hidden, False)
-    frame(cam_loc, tgt, lens or 28, 80 if lens is None else None)
+    frame(cam_loc, tgt, lens or 28, TOP_ORTHO if lens is None else None)
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.render.resolution_percentage = 100
     path = os.path.join(OUT, name + ".png")
@@ -188,7 +197,8 @@ for name, cam_loc, tgt, lens, hidden, res, px in SHOTS:
     print("RENDERED", name)
 
 if not want or "01_map_topdown" in want:
-    meta["map_projection"] = {"ortho_scale_m": 80, "center": [0, 0], "res": [1560, 1200],
-                              "note": "px = (x/80 + 0.5) * 1560 ; py_from_top = (0.5 - y/(80*1200/1560)) * 1200"}
+    meta["map_projection"] = {"ortho_scale_m": TOP_ORTHO, "center": [0, 0], "res": list(TOP_RES),
+                              "note": f"px = (x/{TOP_ORTHO} + 0.5) * {TOP_RES[0]} ; "
+                                      f"py_from_top = (0.5 - y/({TOP_ORTHO}*{TOP_RES[1]}/{TOP_RES[0]})) * {TOP_RES[1]}"}
     with open(os.path.join(OUT, "shots.json"), "w") as f:
         json.dump(meta, f, indent=2)

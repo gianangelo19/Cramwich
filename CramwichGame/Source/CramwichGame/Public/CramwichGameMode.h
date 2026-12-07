@@ -103,6 +103,9 @@ public:
 	FString GetPrompt() const { return Prompt; }
 	const TArray<TWeakObjectPtr<ACramwichLunchbox>>& GetLunchboxes() const { return Lunchboxes; }
 	FVector GetDeliLocation() const { return DeliPos; }
+	/** Corners of the fridge floor (from the ARENA_Min / ARENA_Max markers): the minimap and wave spawns use them. */
+	FVector2D GetArenaMin() const { return ArenaMin; }
+	FVector2D GetArenaMax() const { return ArenaMax; }
 	float GetDeathTime() const { return DeathTime; }
 	bool IsNewBest() const { return bNewBest; }
 	float GetTitleTime() const { return TitleTime; }
@@ -119,6 +122,8 @@ public:
 	// test automation (-cramwichtest)
 	bool bTestMode = false;
 	float TestTime = 0.f;
+	// -cramwichtour: a camera tour of the map's landmarks (screenshots, then quit)
+	bool bTourMode = false;
 
 private:
 	void SetState(ECramwichState S);
@@ -126,6 +131,7 @@ private:
 	void TickSpawning(float Dt);
 	void TickWorld(float Dt);
 	void TickTest(float Dt);
+	void TickTour(float Dt);
 	ACramwichEnemy* SpawnEnemy(EEnemyKind Kind, const FVector& Near, bool bElite);
 	bool FindSpawnPoint(const FVector& Around, float MinR, float MaxR, FVector& Out) const;
 	void GenerateOffers(bool bLunchbox);
@@ -161,6 +167,8 @@ private:
 	TArray<FCwZone> Zones;
 	FVector DeliPos = FVector::ZeroVector;
 	FVector ArenaCenter = FVector::ZeroVector;
+	FVector2D ArenaMin = FVector2D(-3600.f, -2800.f);
+	FVector2D ArenaMax = FVector2D(3600.f, 2800.f);
 	TArray<TWeakObjectPtr<ACramwichLunchbox>> Lunchboxes;
 
 	UPROPERTY() TObjectPtr<ACameraActor> MenuCamera;
@@ -177,4 +185,5 @@ private:
 	bool bDeathHandled = false;
 	FVector StartLoc = FVector::ZeroVector;
 	void TestShot(const FString& Name);
+	void TestPanel(int32 Panel);   // 0 none, 1 settings, 2 how to play
 };

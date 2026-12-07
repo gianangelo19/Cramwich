@@ -622,7 +622,17 @@ def stage_level():
     ensure_dir(f"{ROOT}/Maps")
     if eal.does_asset_exist(map_path):
         eal.delete_asset(map_path)
-    les.new_level(map_path)
+    if eal.does_asset_exist(map_path):
+        # when this stage runs on its own the delete above doesn't stick and the old map is still on disk:
+        # open it, clear it out and rebuild it in place
+        if not les.load_level(map_path):
+            raise RuntimeError(f"could not open {map_path}")
+        for a in eas.get_all_level_actors():
+            if not isinstance(a, unreal.WorldSettings):
+                eas.destroy_actor(a)
+        log("rebuilding the existing map in place")
+    elif not les.new_level(map_path):
+        raise RuntimeError(f"could not create {map_path}")
 
     def spawn(cls, loc=(0, 0, 0), rot=(0, 0, 0), label=None, folder=None):
         a = eas.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
@@ -642,12 +652,18 @@ def stage_level():
         comp.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
         if not p["collision"]:
             comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        if p["name"] == "SM_Floor_Terrain":    # waves may spawn anywhere on the floor, frost hills and mesas included
+            a.set_editor_property("tags", ["Ground"])
         if p["name"] in ("SM_GlassShelf", "SM_Crisper_Lid", "SM_Crisper_Drawer", "SM_JamJar_Tunnel",
                          "SM_PickleJar_Spawner", "SM_DoorBin_Low", "SM_DoorBin_High"):
             comp.set_editor_property("cast_shadow", p["name"] not in ("SM_GlassShelf",))
 
     # gameplay markers as tagged target points (radius in a tag) for the game mode to read
+    lamp_at = (-1400, -2580, 1780)
     for mk in man["markers"]:
+        if mk["name"] == "LIGHT_FridgeLamp":
+            lamp_at = tuple(mk["cm"])
+            continue
         if mk["name"] == "PLAYER_START":
             ps = spawn(unreal.PlayerStart, (mk["cm"][0], mk["cm"][1], mk["cm"][2] + 60), (0, 0, mk["yaw_ue"]),
                        "PlayerStart", "Gameplay")
@@ -675,10 +691,10 @@ def stage_level():
     sc.set_editor_property("intensity", 1.6)
     sc.set_editor_property("light_color", unreal.Color(r=210, g=232, b=255, a=255))
     sc.set_editor_property("lower_hemisphere_is_black", False)
-    lamp = spawn(unreal.RectLight, (-1400, -2580, 1780), (0, -35, -90), "FridgeLamp", "Lighting")
+    lamp = spawn(unreal.RectLight, lamp_at, (0, -35, -90), "FridgeLamp", "Lighting")
     rc = lamp.get_component_by_class(unreal.RectLightComponent)
     rc.set_editor_property("intensity", 60.0)
-    rc.set_editor_property("attenuation_radius", 6000.0)
+    rc.set_editor_property("attenuation_radius", 8000.0)
     rc.set_editor_property("source_width", 700.0)
     rc.set_editor_property("source_height", 200.0)
     rc.set_editor_property("light_color", unreal.Color(r=255, g=244, b=214, a=255))
@@ -697,7 +713,7 @@ def stage_level():
     s.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
     s.set_editor_property("auto_exposure_apply_physical_camera_exposure", False)
     s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 1.0)
+    s.set_editor_property("auto_exposure_bias", 0.0)    # was 1.0: a stop lower keeps the shading on pale frost and ice
     s.set_editor_property("override_bloom_intensity", True)
     s.set_editor_property("bloom_intensity", 0.6)
     s.set_editor_property("override_vignette_intensity", True)
@@ -709,7 +725,8 @@ def stage_level():
     gm = unreal.load_class(None, "/Script/CramwichGame.CramwichGameMode")
     if gm:
         ws.set_editor_property("default_game_mode", gm)
-    les.save_current_level()
+    if not les.save_current_level():
+        raise RuntimeError(f"could not save {map_path}")
     log("level saved", map_path)
 
 

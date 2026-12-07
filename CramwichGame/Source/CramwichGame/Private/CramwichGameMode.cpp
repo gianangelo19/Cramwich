@@ -41,6 +41,8 @@ void ACramwichGameMode::InitGame(const FString& MapName, const FString& Options,
 	Super::InitGame(MapName, Options, ErrorMessage);
 	bAutoStart = UGameplayStatics::HasOption(Options, TEXT("autostart"));
 	bTestMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtest"));
+	bTourMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtour"));
+	bTestMode |= bTourMode;
 }
 
 ACramwichCharacter* ACramwichGameMode::GetPlayer() const
@@ -96,6 +98,7 @@ void ACramwichGameMode::BeginPlay()
 void ACramwichGameMode::ReadMarkers()
 {
 	TArray<FVector> Pads;
+	TArray<FVector> Corners;
 	for (TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
 	{
 		const TArray<FName>& Tags = It->Tags;
@@ -136,7 +139,18 @@ void ACramwichGameMode::ReadMarkers()
 		{
 			DeliPos = L;
 		}
+		else if (Prefix == TEXT("ARENA"))
+		{
+			Corners.Add(L);
+		}
 	}
+	if (Corners.Num() >= 2)
+	{
+		// Blender's Y is flipped on import, so take the corners per axis rather than by name
+		ArenaMin = FVector2D(FMath::Min(Corners[0].X, Corners[1].X), FMath::Min(Corners[0].Y, Corners[1].Y));
+		ArenaMax = FVector2D(FMath::Max(Corners[0].X, Corners[1].X), FMath::Max(Corners[0].Y, Corners[1].Y));
+	}
+	ArenaCenter = FVector((ArenaMin + ArenaMax) * 0.5f, 0.f);
 	for (TActorIterator<ACramwichLunchbox> It(GetWorld()); It; ++It)
 	{
 		Lunchboxes.Add(*It);
@@ -145,7 +159,6 @@ void ACramwichGameMode::ReadMarkers()
 	{
 		StartLoc = It->GetActorLocation();
 	}
-	ArenaCenter = FVector(0, 0, 0);
 
 	// each jello pad throws you up to the lunchbox nearest to it: find a floor spot beside the box
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CwBounce), false);
@@ -242,7 +255,7 @@ void ACramwichGameMode::StartRun()
 	SpawnBudget = 4.f;
 	SetState(ECramwichState::Playing);
 	PlayMusic(TEXT("MUS_Run"));
-	Notify(TEXT("SURVIVE THE FRIDGE!"), FLinearColor(1.f, 0.85f, 0.3f), true, TEXT("GRAB CRUMBS  -  STACK FILLINGS  -  BEAT THE CLUB"), 3.5f);
+	Notify(TEXT("SURVIVE THE FRIDGE!"), FLinearColor(1.f, 0.85f, 0.3f), true, TEXT("Grab crumbs  ·  Stack fillings  ·  Beat the Club"), 3.5f);
 	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
 	{
 		GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
@@ -319,7 +332,11 @@ void ACramwichGameMode::Tick(float Dt)
 		}
 	}
 	ACramwichCharacter* P = GetPlayer();
-	if (bTestMode)
+	if (bTourMode)
+	{
+		TickTour(RealDt);
+	}
+	else if (bTestMode)
 	{
 		TickTest(RealDt);
 	}
@@ -331,7 +348,10 @@ void ACramwichGameMode::Tick(float Dt)
 		break;
 	case ECramwichState::Playing:
 		RunTime += Dt;
-		TickSpawning(Dt);
+		if (!bTourMode)
+		{
+			TickSpawning(Dt);
+		}
 		TickWorld(Dt);
 		if (P && !P->IsDead() && P->PendingLevelUps > 0)
 		{
@@ -519,14 +539,16 @@ bool ACramwichGameMode::FindSpawnPoint(const FVector& Around, float MinR, float 
 		const float A = FMath::FRandRange(0.f, 2.f * PI);
 		const float R = FMath::FRandRange(MinR, MaxR);
 		FVector P = Around + FVector(FMath::Cos(A), FMath::Sin(A), 0.f) * R;
-		P.X = FMath::Clamp(P.X, -3450.f, 3450.f);
-		P.Y = FMath::Clamp(P.Y, -2650.f, 2650.f);
+		P.X = FMath::Clamp(P.X, ArenaMin.X + 150.f, ArenaMax.X - 150.f);
+		P.Y = FMath::Clamp(P.Y, ArenaMin.Y + 150.f, ArenaMax.Y - 150.f);
 		FHitResult H;
 		const FVector Top(P.X, P.Y, 1900.f);
 		if (GetWorld()->LineTraceSingleByChannel(H, Top, FVector(P.X, P.Y, -300.f), ECC_Visibility, Q))
 		{
-			// the floor or a low surface the crowd can reach: not inside or on top of big props
-			if (H.ImpactNormal.Z > 0.7f && H.ImpactPoint.Z < 260.f)
+			// the floor (its frost hills and mesas count) or a low surface the crowd can reach:
+			// not inside or on top of big props
+			const bool bGround = H.GetActor() && H.GetActor()->ActorHasTag(TEXT("Ground"));
+			if (H.ImpactNormal.Z > 0.7f && H.ImpactPoint.Z < (bGround ? 450.f : 260.f))
 			{
 				Out = H.ImpactPoint + FVector(0, 0, 2.f);
 				return true;
@@ -610,7 +632,7 @@ void ACramwichGameMode::TickSpawning(float Dt)
 		if (FindSpawnPoint(PL, 1300.f, 2000.f, At))
 		{
 			SpawnEnemy(T > 120.f && FMath::RandBool() ? EEnemyKind::SodaCan : EEnemyKind::Pickle, At, true);
-			Notify(TEXT("ELITE INCOMING"), FLinearColor(0.9f, 0.3f, 1.f), false, TEXT("IT DROPS A PILE OF TIPS"), 2.5f);
+			Notify(TEXT("ELITE INCOMING"), FLinearColor(0.9f, 0.3f, 1.f), false, TEXT("It drops a pile of tips"), 2.5f);
 			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Warning"), 0.7f);
 		}
 	}
@@ -627,7 +649,7 @@ void ACramwichGameMode::TickSpawning(float Dt)
 				SpawnEnemy(EEnemyKind::Gherkin, At, false);
 			}
 		}
-		Notify(TEXT("PICKLE PARTY!"), FLinearColor(0.5f, 1.f, 0.3f), true, TEXT("THEY'RE COMING FROM EVERYWHERE"), 2.8f);
+		Notify(TEXT("PICKLE PARTY!"), FLinearColor(0.5f, 1.f, 0.3f), true, TEXT("They're coming from everywhere"), 2.8f);
 		if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Warning"), 0.9f);
 	}
 	if (T >= NextBossTime && !Boss.IsValid())
@@ -637,7 +659,7 @@ void ACramwichGameMode::TickSpawning(float Dt)
 		if (FindSpawnPoint(PL, 1400.f, 1900.f, At))
 		{
 			Boss = SpawnEnemy(EEnemyKind::ClubSandwich, At, false);
-			Notify(TEXT("THE CLUB HAS ARRIVED"), FLinearColor(1.f, 0.3f, 0.2f), true, TEXT("A TRIPLE-DECKER WITH A GRUDGE"), 3.5f);
+			Notify(TEXT("THE CLUB HAS ARRIVED"), FLinearColor(1.f, 0.3f, 0.2f), true, TEXT("A triple-decker with a grudge"), 3.5f);
 			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Boss"), 1.f, 0.f, 0.f);
 			PlayMusic(TEXT("MUS_Boss"));
 			P->AddShake(10.f);
@@ -665,7 +687,7 @@ void ACramwichGameMode::OnEnemyKilled(ACramwichEnemy* E)
 		Combat->DropPickup(EPickupKind::Magnet, L, 1.f);
 		Combat->DropPickup(EPickupKind::Jam, L + FVector(80, 0, 0), 1.f);
 		Combat->Ring(L, 80.f, 900.f, 0.8f, FLinearColor(1.f, 0.85f, 0.3f));
-		Notify(TEXT("THE CLUB IS TOAST!"), FLinearColor(1.f, 0.85f, 0.25f), true, TEXT("BOSS DEFEATED  -  LUNCHBOXES REFILLED"), 3.5f);
+		Notify(TEXT("THE CLUB IS TOAST!"), FLinearColor(1.f, 0.85f, 0.25f), true, TEXT("Boss defeated  ·  Lunchboxes refilled"), 3.5f);
 		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
 		{
 			if (LB.IsValid()) LB->ResetBox();
@@ -850,7 +872,7 @@ void ACramwichGameMode::ChooseOffer(int32 Index)
 	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
 	const int32 NewLv = O.CurrentLevel + 1;
 	Notify(FString::Printf(TEXT("%s  LV %d"), *Cramwich::OfferName(O), NewLv), Cramwich::RarityColor(O.Rarity), false,
-		O.Kind == EUpgradeKind::Filling ? TEXT("+1 LAYER") : TEXT(""), 2.f);
+		O.Kind == EUpgradeKind::Filling ? TEXT("+1 layer") : TEXT(""), 2.f);
 	if (P->PendingLevelUps > 0)
 	{
 		P->PendingLevelUps--;
@@ -907,12 +929,12 @@ void ACramwichGameMode::BuildShop()
 		return;
 	}
 	ShopItems = {
-		{ TEXT("FRESH BREAD"), TEXT("Toast"), TEXT("HEAL 50% HP"), 8 },
-		{ TEXT("SHARPENED PICK"), TEXT("Toothpick"), TEXT("+15% TOOTHPICK DAMAGE"), 12 },
-		{ TEXT("BIGGER TIP JAR"), TEXT("TipCoin"), TEXT("+1 TIP PER CAP"), 15 },
-		{ TEXT("FRIDGE MAGNET"), TEXT("Magnet"), TEXT("PULL EVERY CRUMB IN"), 6 },
-		{ TEXT("FRESH DEAL"), TEXT("Cookie"), TEXT("+1 CARD REROLL"), 5 },
-		{ TEXT("MYSTERY LUNCHBOX"), TEXT("Lunchbox"), TEXT("PICK A RARE+ CARD"), 25 },
+		{ TEXT("FRESH BREAD"), TEXT("Toast"), TEXT("Heals 50% of your HP."), 8 },
+		{ TEXT("SHARPENED PICK"), TEXT("Toothpick"), TEXT("+15% toothpick damage"), 12 },
+		{ TEXT("BIGGER TIP JAR"), TEXT("TipCoin"), TEXT("+1 tip per cap"), 15 },
+		{ TEXT("FRIDGE MAGNET"), TEXT("Magnet"), TEXT("Pulls in every crumb."), 6 },
+		{ TEXT("FRESH DEAL"), TEXT("Cookie"), TEXT("+1 card reroll"), 5 },
+		{ TEXT("MYSTERY LUNCHBOX"), TEXT("Lunchbox"), TEXT("Pick a rare+ card."), 25 },
 	};
 }
 
@@ -1080,6 +1102,17 @@ void ACramwichGameMode::ApplyRetroSettings()
 
 // ------------------------------------------------------------------------------------------------ test autopilot (-cramwichtest)
 
+void ACramwichGameMode::TestPanel(int32 InPanel)
+{
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (ACramwichHUD* HUD = Cast<ACramwichHUD>(PC->GetHUD()))
+		{
+			HUD->ShowPanelForTest(InPanel);
+		}
+	}
+}
+
 void ACramwichGameMode::TestShot(const FString& Name)
 {
 	const FString Dir = FPaths::ProjectSavedDir() / TEXT("Screenshots/Cramwich");
@@ -1095,6 +1128,78 @@ int32 ACramwichGameMode::GetPendingCompiles() const
 #else
 	return 0;
 #endif
+}
+
+void ACramwichGameMode::TickTour(float Dt)
+{
+	if (GetPendingCompiles() > 0)
+	{
+		return;
+	}
+	const float Prev = TestTime;
+	TestTime += Dt;
+	auto At = [&](float T) { return Prev < T && TestTime >= T; };
+	// stand point -> look-at point, in the level's Blender metres (Unreal: x*100, -y*100)
+	struct FStop { const TCHAR* Name; FVector2D Stand, Look; float Pitch; };
+	static const FStop Stops[] = {
+		{ TEXT("tour_01_plaza"), { -2.f, -14.f }, { 8.f, 12.f }, -14.f },
+		{ TEXT("tour_02_cake_hill"), { 30.f, 17.f }, { 44.f, 31.f }, -10.f },
+		{ TEXT("tour_03_glacier"), { 33.f, -20.f }, { 50.f, -31.f }, -10.f },
+		{ TEXT("tour_04_glacier_top"), { 50.f, -33.f }, { 30.f, -5.f }, -14.f },
+		{ TEXT("tour_05_juice"), { 24.f, -9.f }, { 37.f, 2.f }, -10.f },
+		{ TEXT("tour_06_lasagna"), { -5.f, 6.f }, { -14.f, 18.f }, -12.f },
+		{ TEXT("tour_07_tupperware"), { -21.f, -1.f }, { -36.f, -5.f }, -12.f },
+		{ TEXT("tour_08_mushrooms"), { -10.f, -25.f }, { -22.f, -34.f }, -10.f },
+		{ TEXT("tour_09_bluff"), { -38.f, -27.f }, { -53.f, -38.f }, -10.f },
+		{ TEXT("tour_10_snowbanks"), { 4.f, -12.f }, { 0.f, -32.f }, -12.f },
+		{ TEXT("tour_11_crisper"), { -30.f, 22.f }, { -45.f, 37.f }, -10.f },
+		{ TEXT("tour_12_milk"), { 6.f, 17.f }, { 18.5f, 29.5f }, -10.f },
+	};
+	const int32 NumStops = UE_ARRAY_COUNT(Stops);
+	ACramwichCharacter* P = GetPlayer();
+	if (At(2.f))
+	{
+		StartRun();
+	}
+	if (P && State == ECramwichState::Playing)
+	{
+		P->bAutoPilot = false;
+		P->HP = P->Stats.MaxHP;
+	}
+	for (int32 i = 0; i < NumStops; ++i)
+	{
+		const float T0 = 7.f + i * 3.f;
+		if (At(T0) && P)
+		{
+			const FStop& S = Stops[i];
+			const FVector Stand(S.Stand.X * 100.f, -S.Stand.Y * 100.f, 0.f);
+			const FVector Look(S.Look.X * 100.f, -S.Look.Y * 100.f, 0.f);
+			FHitResult Hit;
+			FCollisionQueryParams Q(TEXT("Tour"), false, P);
+			float Z = 100.f;
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Stand + FVector(0, 0, 1500.f), Stand - FVector(0, 0, 200.f), ECC_Visibility, Q))
+			{
+				Z = Hit.ImpactPoint.Z;
+			}
+			P->GetCharacterMovement()->StopMovementImmediately();
+			P->SetActorLocation(FVector(Stand.X, Stand.Y, Z + P->GetSimpleCollisionHalfHeight() + 5.f), false, nullptr, ETeleportType::TeleportPhysics);
+			const float Yaw = (Look - Stand).Rotation().Yaw;
+			P->SetActorRotation(FRotator(0, Yaw, 0));
+			if (AController* C = P->GetController())
+			{
+				C->SetControlRotation(FRotator(S.Pitch, Yaw, 0));
+			}
+		}
+		if (At(T0 + 2.4f))
+		{
+			TestShot(Stops[i].Name);
+		}
+	}
+	if (At(7.f + NumStops * 3.f))
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] tour done"));
+		FPlatformMisc::RequestExit(false);
+	}
 }
 
 void ACramwichGameMode::TickTest(float Dt)
@@ -1155,7 +1260,12 @@ void ACramwichGameMode::TickTest(float Dt)
 		}
 	}
 	if (At(3.f)) TestShot(TEXT("01_title"));
-	if (At(4.f)) StartRun();
+	if (At(3.2f)) TestPanel(2);
+	if (At(4.2f)) TestShot(TEXT("01b_howto"));
+	if (At(4.4f)) TestPanel(1);
+	if (At(5.4f)) TestShot(TEXT("01c_settings"));
+	if (At(5.6f)) TestPanel(0);
+	if (At(6.f)) StartRun();
 	if (At(9.f)) { FpsTime = 0.0; FpsFrames = 0; TestShot(TEXT("02_run")); }
 	if (At(10.f) && P)
 	{
