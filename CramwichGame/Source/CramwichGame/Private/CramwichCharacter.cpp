@@ -517,6 +517,11 @@ void ACramwichCharacter::ResetForMenu()
 	HP = Stats.MaxHP;
 }
 
+float ACramwichCharacter::GetSlashReach() const
+{
+	return 230.f * (ToothpickLevel >= 3 ? 1.25f : 1.f) * Stats.AreaMult;
+}
+
 float ACramwichCharacter::GetLeafRadius() const
 {
 	return (150.f + 12.f * FillingLevel[(int32)EFilling::Lettuce]) * Stats.AreaMult;
@@ -559,13 +564,14 @@ void ACramwichCharacter::TickMovement(float Dt)
 		if (ACramwichCombat* C = Combat())
 		{
 			TArray<ACramwichEnemy*> Near;
-			C->QueryEnemies(GetActorLocation(), 900.f, Near);
+			// the toothpick is a melee weapon now, so the bot lets the crowd come closer before it backs off
+			C->QueryEnemies(GetActorLocation(), 550.f, Near);
 			for (ACramwichEnemy* E : Near)
 			{
 				FVector Away = GetActorLocation() - E->GetActorLocation();
 				Away.Z = 0.f;
 				const float D = FMath::Max(Away.Size(), 50.f);
-				Steer += Away / D * (900.f / D);
+				Steer += Away / D * (550.f / D);
 			}
 		}
 		BotTurn += Dt * FMath::FRandRange(-1.f, 1.f) * 2.f;
@@ -749,46 +755,71 @@ void ACramwichCharacter::TickWeapons(float Dt)
 	AttackAnimCooldown -= Dt;
 	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
 
-	// ---- toothpick: always equipped
+	// ---- toothpick: always equipped, a melee slash at whatever gets close
 	ToothpickTimer -= Dt;
 	if (ToothpickTimer <= 0.f)
 	{
 		const int32 TL = ToothpickLevel;
-		const int32 Count = 1 + (TL >= 2) + (TL >= 4) + Extra;
-		const int32 Pierce = 1 + (TL >= 3) + (TL >= 5 ? 2 : 0);
-		const float Dmg = 12.f * (TL >= 3 ? 1.2f : 1.f) * (1.f + ToothpickBonus + ShopDamageBonus);
-		const float Cool = 0.8f * (TL >= 5 ? 0.8f : 1.f) * CD;
-		TArray<ACramwichEnemy*> Used;
-		ACramwichEnemy* First = C->NearestEnemy(Muzzle, 2400.f);
-		if (First)
+		const float Reach = GetSlashReach();
+		// the nearest enemy within striking distance, roughly level with Toast
+		ACramwichEnemy* T = nullptr;
+		float Best = 1e12f;
+		TArray<ACramwichEnemy*> Near;
+		C->QueryEnemies(Loc, Reach + 160.f, Near);
+		for (ACramwichEnemy* E : Near)
 		{
+			const float D = FVector::Dist2D(E->GetActorLocation(), Loc) - E->GetRadius();
+			if (D < Reach + 40.f && D < Best && FMath::Abs(E->GetCenter().Z - Loc.Z) < 110.f + E->GetHeight() * 0.5f)
+			{
+				Best = D;
+				T = E;
+			}
+		}
+		if (T)
+		{
+			const int32 Count = 1 + (TL >= 2) + (TL >= 4) + Extra;
+			const float Arc = TL >= 5 ? 360.f : 150.f;
+			const float Dmg = 20.f * (TL >= 3 ? 1.2f : 1.f) * (1.f + ToothpickBonus + ShopDamageBonus);
+			const float Cool = 0.75f * (TL >= 5 ? 0.8f : 1.f) * CD;
+			const FVector To = T->GetActorLocation() - Loc;
+			const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X));
 			for (int32 i = 0; i < Count; ++i)
 			{
-				ACramwichEnemy* T = C->NearestEnemy(Muzzle, 2400.f, &Used);
-				FVector Dir;
-				if (T)
-				{
-					Used.Add(T);
-					Dir = (T->GetCenter() - Muzzle);
-				}
-				else
-				{
-					Dir = (First->GetCenter() - Muzzle).RotateAngleAxis((i % 2 ? 1.f : -1.f) * 9.f * ((i + 1) / 2), FVector::UpVector);
-				}
-				C->FireToothpick(Muzzle, Dir.GetSafeNormal(), Dmg, Pierce, 2700.f * Stats.ProjectileSpeedMult);
+				// back and forth, each swing a beat after the last
+				C->Slash(Yaw, Arc, Reach, Dmg, (i % 2) ? -SlashSign : SlashSign, SlashGap * i);
 			}
-			ToothpickTimer = Cool;
-			if (GI) GI->PlaySfx(TEXT("SFX_Throw"), 0.32f, 0.12f);
+			SlashSign = -SlashSign;
+			SlashFaceYaw = Yaw;
+			SlashFaceTime = 0.22f + SlashGap * (Count - 1);
+			ToothpickTimer = FMath::Max(Cool, SlashGap * Count + 0.05f);
 			if (Anim && AttackAnimCooldown <= 0.f && GetVelocity().Size2D() < 80.f && !Anim->IsPlayingOneShot())
 			{
-				Anim->PlayOneShot(ECramwichClip::Attack, 2.f);
-				AttackAnimCooldown = 1.2f;
+				Anim->PlayOneShot(ECramwichClip::Attack, 2.4f);
+				AttackAnimCooldown = 0.6f;
 			}
 		}
 		else
 		{
-			ToothpickTimer = 0.1f;
+			ToothpickTimer = 0.05f;
 		}
+	}
+	// face the swing while it lasts, then go back to facing where we run; the hand's own toothpick
+	// hides while the big one is out
+	if (SlashFaceTime > 0.f)
+	{
+		SlashFaceTime -= Dt;
+		GetCharacterMovement()->bOrientRotationToMovement = false;
+		FRotator R = GetActorRotation();
+		R.Yaw = FMath::FixedTurn(R.Yaw, SlashFaceYaw, 1800.f * Dt);
+		SetActorRotation(R);
+	}
+	else
+	{
+		GetCharacterMovement()->bOrientRotationToMovement = true;
+	}
+	if (Anim)
+	{
+		Anim->PropScale = C->IsSwinging() ? 0.001f : 1.f;
 	}
 
 	// ---- pickle chips: boomerangs

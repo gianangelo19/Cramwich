@@ -44,6 +44,7 @@ struct FCramwichAnimProxy : public FAnimInstanceProxy
 	FCramwichClipState Prev;
 	float Blend = 1.f;
 	float StackHeight = 0.f;
+	float PropScale = 1.f;
 };
 
 UCLASS(Transient, NotBlueprintable)
@@ -65,6 +66,7 @@ public:
 	float GetClipLength(ECramwichClip Clip) const;
 
 	float StackHeight = 0.f;
+	float PropScale = 1.f;   // scales the "prop" bone (the toothpick in the hand); Toast hides it mid-slash
 	float BlendTime = 0.12f;
 
 protected:

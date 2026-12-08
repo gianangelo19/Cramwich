@@ -8,6 +8,7 @@
 #include "CramwichGameInstance.h"
 #include "CramwichHUD.h"
 #include "CramwichLunchbox.h"
+#include "GameFramework/WorldSettings.h"
 #include "CramwichPlayerController.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/TargetPoint.h"
@@ -72,6 +73,26 @@ void ACramwichGameMode::BeginPlay()
 	SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Combat = GetWorld()->SpawnActor<ACramwichCombat>(ACramwichCombat::StaticClass(), FTransform::Identity, SP);
 	ReadMarkers();
+	if (!bTourMode)
+	{
+		// a run starts with no lunchboxes out: one turns up halfway through each stage (the tour shows the level as built)
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+		{
+			if (LB.IsValid()) LB->Stow();
+		}
+	}
+	if (bTestMode)
+	{
+		static const TCHAR* Tables[] = { TEXT("level-up"), TEXT("lunchbox prize"), TEXT("lunchbox other") };
+		for (int32 T = 0; T < 3; ++T)
+		{
+			float W[5];
+			RarityWeights(T, W);
+			const float Sum = W[0] + W[1] + W[2] + W[3] + W[4];
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] rarity odds, %s: common %.1f%%, uncommon %.1f%%, rare %.1f%%, epic %.2f%%, legendary %.2f%%"),
+				Tables[T], 100.f * W[0] / Sum, 100.f * W[1] / Sum, 100.f * W[2] / Sum, 100.f * W[3] / Sum, 100.f * W[4] / Sum);
+		}
+	}
 
 	MenuCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, SP);
 	if (MenuCamera)
@@ -209,6 +230,13 @@ void ACramwichGameMode::ReadMarkers()
 		}
 		B.Target = Pick;
 		B.Apex = FMath::Max(Pick.Z, B.Pos.Z) + 420.f;
+	}
+	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+	{
+		if (LB.IsValid())
+		{
+			LunchboxPerches.Add(LB->GetActorTransform());
+		}
 	}
 	UE_LOG(LogTemp, Display, TEXT("[Cramwich] markers: %d spawns, %d pads, %d zones, %d lunchboxes, deli %s"),
 		SpawnMarkers.Num(), Bounces.Num(), Zones.Num(), Lunchboxes.Num(), *DeliPos.ToString());
@@ -487,10 +515,9 @@ void ACramwichGameMode::TickWorld(float Dt)
 	Prompt.Empty();
 	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
 	{
-		if (LB.IsValid() && FVector::Dist2D(LB->GetActorLocation(), Feet) < 260.f && FMath::Abs(LB->GetActorLocation().Z - Feet.Z) < 170.f)
+		if (LB.IsValid() && LB->IsReady() && FVector::Dist2D(LB->GetActorLocation(), Feet) < 260.f && FMath::Abs(LB->GetActorLocation().Z - Feet.Z) < 170.f)
 		{
-			Prompt = LB->IsReady() ? TEXT("[E] OPEN THE LUNCHBOX")
-				: FString::Printf(TEXT("REFILLING... %d%%"), FMath::RoundToInt(LB->GetRefillFrac() * 100.f));
+			Prompt = TEXT("[E] OPEN THE LUNCHBOX");
 		}
 	}
 	if (!DeliPos.IsZero() && FVector::Dist2D(DeliPos, Feet) < 330.f && FMath::Abs(DeliPos.Z - Feet.Z) < 200.f)
@@ -556,6 +583,158 @@ bool ACramwichGameMode::FindSpawnPoint(const FVector& Around, float MinR, float 
 		}
 	}
 	return false;
+}
+
+// ------------------------------------------------------------------------------------------------ lunchboxes
+
+bool ACramwichGameMode::FindLunchboxSpot(const ACramwichLunchbox* Box, const TArray<FVector>& Taken, FVector& OutLoc, float& OutYaw) const
+{
+	UWorld* W = GetWorld();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CwLunchboxSpot), false);
+	Q.AddIgnoredActor(Box);
+	const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Pawn)
+	{
+		Q.AddIgnoredActor(Pawn);
+	}
+	FCollisionObjectQueryParams Solid;
+	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+	Solid.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const bool bRunning = State != ECramwichState::Title;
+	for (int32 Try = 0; Try < 120; ++Try)
+	{
+		const float Spacing = Try < 60 ? 2200.f : 1400.f;
+		FVector P;
+		float Yaw;
+		// now and then one of the level's climb-up perches, otherwise anywhere flat on the fridge floor
+		const bool bPerch = LunchboxPerches.Num() > 0 && FMath::FRand() < 0.2f;
+		if (bPerch)
+		{
+			const FTransform& T = LunchboxPerches[FMath::RandRange(0, LunchboxPerches.Num() - 1)];
+			P = T.GetLocation();
+			Yaw = T.Rotator().Yaw;
+		}
+		else
+		{
+			const FVector2D XY(FMath::FRandRange(ArenaMin.X + 500.f, ArenaMax.X - 500.f), FMath::FRandRange(ArenaMin.Y + 500.f, ArenaMax.Y - 500.f));
+			FHitResult H;
+			if (!W->LineTraceSingleByChannel(H, FVector(XY, 1900.f), FVector(XY, -300.f), ECC_Visibility, Q))
+			{
+				continue;
+			}
+			// the same reach rule as the crowd's spawns: the floor and its hills, or a low prop
+			const bool bGround = H.GetActor() && H.GetActor()->ActorHasTag(TEXT("Ground"));
+			if (H.ImpactNormal.Z < 0.92f || H.ImpactPoint.Z > (bGround ? 450.f : 260.f))
+			{
+				continue;
+			}
+			P = H.ImpactPoint + FVector(0, 0, 1.f);
+			// open side towards the middle of the fridge, give or take (the lid's hinge is on local -Y)
+			const FVector2D ToMid = FVector2D(ArenaCenter) - FVector2D(P);
+			Yaw = FMath::RadiansToDegrees(FMath::Atan2(ToMid.Y, ToMid.X)) - 90.f + FMath::FRandRange(-40.f, 40.f);
+			const FQuat Rot(FVector::UpVector, FMath::DegreesToRadians(Yaw));
+			// flat under all four corners
+			bool bFlat = true;
+			for (const FVector2D& C : { FVector2D(92.f, 58.f), FVector2D(-92.f, 58.f), FVector2D(92.f, -58.f), FVector2D(-92.f, -58.f) })
+			{
+				const FVector CP = P + Rot.RotateVector(FVector(C, 0.f));
+				FHitResult HC;
+				if (!W->LineTraceSingleByChannel(HC, CP + FVector(0, 0, 200.f), CP - FVector(0, 0, 120.f), ECC_Visibility, Q)
+					|| FMath::Abs(HC.ImpactPoint.Z - P.Z) > 18.f || HC.ImpactNormal.Z < 0.85f)
+				{
+					bFlat = false;
+					break;
+				}
+			}
+			// and nothing in the way of the box or the lid
+			if (!bFlat || W->OverlapAnyTestByObjectType(P + FVector(0, 0, 105.f), Rot, Solid, FCollisionShape::MakeBox(FVector(105.f, 75.f, 72.f)), Q))
+			{
+				continue;
+			}
+			bool bClear = true;
+			for (const FCwZone& Z : Zones)
+			{
+				bClear &= FVector::Dist2D(P, Z.Pos) > Z.Radius + 200.f;
+			}
+			for (const FCwBounce& B : Bounces)
+			{
+				bClear &= FVector::Dist2D(P, B.Pos) > B.Radius + 200.f && FVector::Dist2D(P, B.Target) > 300.f;
+			}
+			if (!bClear)
+			{
+				continue;
+			}
+		}
+		// spread out, not handed out at the start, and a refill turns up somewhere worth running to
+		if (FVector::Dist2D(P, StartLoc) < 1200.f || (!DeliPos.IsZero() && FVector::Dist2D(P, DeliPos) < 900.f)
+			|| (bRunning && Pawn && FVector::Dist2D(P, Pawn->GetActorLocation()) < 1500.f))
+		{
+			continue;
+		}
+		bool bApart = true;
+		for (const FVector& T : Taken)
+		{
+			bApart &= FVector::Dist2D(P, T) > Spacing;
+		}
+		if (bApart)
+		{
+			OutLoc = P;
+			OutYaw = Yaw;
+			return true;
+		}
+	}
+	return false;
+}
+
+void ACramwichGameMode::SpawnStageLunchbox()
+{
+	// one out at a time: a box nobody has opened yet stays where it is and counts as this stage's
+	ACramwichLunchbox* Free = nullptr;
+	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+	{
+		if (!LB.IsValid())
+		{
+			continue;
+		}
+		if (LB->IsReady())
+		{
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] stage lunchbox: one is still waiting at %s"), *LB->GetActorLocation().ToString());
+			return;
+		}
+		if (!Free && LB->IsGone())
+		{
+			Free = LB.Get();
+		}
+	}
+	if (Free)
+	{
+		RespawnLunchbox(Free, true);
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] stage lunchbox out at %s, t=%.0f"), *Free->GetActorLocation().ToString(), RunTime);
+	}
+}
+
+void ACramwichGameMode::RespawnLunchbox(ACramwichLunchbox* Box, bool bAnnounce)
+{
+	if (!Box)
+	{
+		return;
+	}
+	TArray<FVector> Taken;
+	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+	{
+		if (LB.IsValid() && LB.Get() != Box && !LB->IsGone())
+		{
+			Taken.Add(LB->GetActorLocation());
+		}
+	}
+	FVector L = Box->GetActorLocation();
+	float Yaw = Box->GetActorRotation().Yaw;
+	FindLunchboxSpot(Box, Taken, L, Yaw); // if nothing fits, it comes back where it was
+	Box->Reappear(L, Yaw);
+	if (bAnnounce)
+	{
+		Notify(TEXT("A LUNCHBOX APPEARED"), FLinearColor(1.f, 0.8f, 0.3f), true, TEXT("Follow the gold beacon"), 3.f);
+	}
 }
 
 ACramwichEnemy* ACramwichGameMode::SpawnEnemy(EEnemyKind Kind, const FVector& At, bool bElite)
@@ -665,6 +844,12 @@ void ACramwichGameMode::TickSpawning(float Dt)
 			P->AddShake(10.f);
 		}
 	}
+	// one lunchbox a stage, halfway between bosses
+	if (T >= NextLunchboxTime)
+	{
+		NextLunchboxTime += 180.f;
+		SpawnStageLunchbox();
+	}
 }
 
 void ACramwichGameMode::OnEnemyKilled(ACramwichEnemy* E)
@@ -687,11 +872,7 @@ void ACramwichGameMode::OnEnemyKilled(ACramwichEnemy* E)
 		Combat->DropPickup(EPickupKind::Magnet, L, 1.f);
 		Combat->DropPickup(EPickupKind::Jam, L + FVector(80, 0, 0), 1.f);
 		Combat->Ring(L, 80.f, 900.f, 0.8f, FLinearColor(1.f, 0.85f, 0.3f));
-		Notify(TEXT("THE CLUB IS TOAST!"), FLinearColor(1.f, 0.85f, 0.25f), true, TEXT("Boss defeated  ·  Lunchboxes refilled"), 3.5f);
-		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
-		{
-			if (LB.IsValid()) LB->ResetBox();
-		}
+		Notify(TEXT("THE CLUB IS TOAST!"), FLinearColor(1.f, 0.85f, 0.25f), true, TEXT("Boss defeated  ·  The fridge gets meaner"), 3.5f);
 		PlayMusic(TEXT("MUS_Run"));
 		if (P) P->AddShake(12.f);
 		return;
@@ -722,30 +903,37 @@ void ACramwichGameMode::OnEnemyKilled(ACramwichEnemy* E)
 
 // ------------------------------------------------------------------------------------------------ cards
 
-ERarity ACramwichGameMode::RollRarity(bool bLunchbox) const
+void ACramwichGameMode::RarityWeights(int32 Table, float OutW[5]) const
 {
+	// common, uncommon, rare, epic, legendary: a rough percent chance for each, before luck and time
+	static const float LevelUp[5] = { 80.f, 15.f, 4.f, 0.9f, 0.1f };
+	static const float Prize[5] = { 0.f, 0.f, 84.f, 14.f, 2.f };
+	static const float Other[5] = { 50.f, 34.f, 13.f, 2.6f, 0.4f };
+	const float* Base = Table == 1 ? Prize : (Table == 2 ? Other : LevelUp);
 	const ACramwichCharacter* P = GetPlayer();
 	const float Luck = P ? P->Stats.Luck : 0.f;
-	float W[5] = { 60.f, 26.f, 10.f, 3.5f, 0.8f };
-	for (int32 i = 1; i < 5; ++i)
+	// Gold Caps and a long run tilt the odds, but a 15-minute run only reaches x1.75
+	const float Boost = (1.f + Luck * 1.5f) * (1.f + FMath::Min(RunTime / 1200.f, 0.75f));
+	for (int32 i = 0; i < 5; ++i)
 	{
-		W[i] *= 1.f + Luck * 2.5f + RunTime / 600.f;
+		const bool bBoosted = Table == 1 ? i >= 3 : i >= 1;
+		OutW[i] = Base[i] * (bBoosted ? Boost : 1.f);
 	}
-	if (bLunchbox)
-	{
-		W[0] = W[1] = 0.f;
-		W[3] *= 1.6f;
-		W[4] *= 2.f;
-	}
+}
+
+ERarity ACramwichGameMode::RollRarity(int32 Table) const
+{
+	float W[5];
+	RarityWeights(Table, W);
 	float Sum = 0.f;
 	for (float X : W) Sum += X;
 	float R = FMath::FRand() * Sum;
 	for (int32 i = 0; i < 5; ++i)
 	{
 		R -= W[i];
-		if (R <= 0.f) return (ERarity)i;
+		if (W[i] > 0.f && R <= 0.f) return (ERarity)i;
 	}
-	return ERarity::Common;
+	return Table == 1 ? ERarity::Rare : ERarity::Common;
 }
 
 void ACramwichGameMode::GenerateOffers(bool bLunchbox)
@@ -814,9 +1002,11 @@ void ACramwichGameMode::GenerateOffers(bool bLunchbox)
 		Offers.Add(Pool[Pick].O);
 		Pool.RemoveAt(Pick);
 	}
-	for (FUpgradeOffer& O : Offers)
+	// a lunchbox guarantees one card rare or better, in a random slot; everything else rolls the usual odds
+	const int32 PrizeSlot = bLunchbox && Offers.Num() > 0 ? FMath::RandRange(0, Offers.Num() - 1) : -1;
+	for (int32 i = 0; i < Offers.Num(); ++i)
 	{
-		O.Rarity = RollRarity(bLunchbox);
+		Offers[i].Rarity = RollRarity(i == PrizeSlot ? 1 : (bLunchbox ? 2 : 0));
 	}
 	OfferShownAt = RealTime();
 }
@@ -934,7 +1124,7 @@ void ACramwichGameMode::BuildShop()
 		{ TEXT("BIGGER TIP JAR"), TEXT("TipCoin"), TEXT("+1 tip per cap"), 15 },
 		{ TEXT("FRIDGE MAGNET"), TEXT("Magnet"), TEXT("Pulls in every crumb."), 6 },
 		{ TEXT("FRESH DEAL"), TEXT("Cookie"), TEXT("+1 card reroll"), 5 },
-		{ TEXT("MYSTERY LUNCHBOX"), TEXT("Lunchbox"), TEXT("Pick a rare+ card."), 25 },
+		{ TEXT("MYSTERY LUNCHBOX"), TEXT("Lunchbox"), TEXT("One rare+ card inside."), 25 },
 	};
 }
 
@@ -1225,9 +1415,9 @@ void ACramwichGameMode::TickTest(float Dt)
 	}
 	// level-ups from kills would freeze the script on the card screen: take the first card, except while the
 	// card screen is the thing being photographed
-	const bool bWantCards = TestTime >= 21.f && TestTime < 23.5f;
+	const bool bWantCards = (TestTime >= 21.7f && TestTime < 23.5f) || (TestTime >= 16.f && TestTime < 18.f);
 	// and keep the run screenshots free of a card screen that just popped up
-	const bool bQuietShot = (TestTime > 18.5f && TestTime < 20.5f) || (TestTime > 29.f && TestTime < 31.5f);
+	const bool bQuietShot = (TestTime > 18.5f && TestTime < 21.65f) || (TestTime > 29.f && TestTime < 31.5f);
 	if (P && bQuietShot)
 	{
 		P->XP = 0.f;
@@ -1266,7 +1456,15 @@ void ACramwichGameMode::TickTest(float Dt)
 	if (At(5.4f)) TestShot(TEXT("01c_settings"));
 	if (At(5.6f)) TestPanel(0);
 	if (At(6.f)) StartRun();
-	if (At(9.f)) { FpsTime = 0.0; FpsFrames = 0; TestShot(TEXT("02_run")); }
+	if (At(9.f))
+	{
+		FpsTime = 0.0;
+		FpsFrames = 0;
+		TestShot(TEXT("02_run"));
+		int32 Out = 0;
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes) Out += LB.IsValid() && !LB->IsGone();
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] test: %d lunchboxes out at the start (want 0), next at t=%.0f"), Out, NextLunchboxTime);
+	}
 	if (At(10.f) && P)
 	{
 		// a starter build so the stack and every weapon show up
@@ -1277,12 +1475,111 @@ void ACramwichGameMode::TickTest(float Dt)
 			FUpgradeOffer O; O.Kind = EUpgradeKind::Filling; O.Index = (uint8)F; O.CurrentLevel = P->FillingLevel[(int32)F]; O.Rarity = ERarity::Rare;
 			P->ApplyOffer(O);
 		}
+		// and a few condiments, so their tiles show up
+		for (ECondiment Cd : { ECondiment::Ketchup, ECondiment::Ketchup, ECondiment::GoldCap, ECondiment::IceCube })
+		{
+			FUpgradeOffer O; O.Kind = EUpgradeKind::Condiment; O.Index = (uint8)Cd; O.CurrentLevel = P->CondimentLevel[(int32)Cd]; O.Rarity = ERarity::Common;
+			P->ApplyOffer(O);
+		}
 		P->PendingLevelUps = 0;
 		RunTime = 100.f; // skip ahead so the crowd is a real crowd
 		NextEliteTime = 101.f;
 	}
+	// walk up to the nearest lunchbox, photograph the prompt, open it and photograph its cards
+	static TWeakObjectPtr<ACramwichLunchbox> TestBox;
+	if (At(14.f) && P)
+	{
+		float Best = 1e12f;
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes)
+		{
+			if (LB.IsValid() && LB->IsReady() && FVector::DistSquared(LB->GetActorLocation(), P->GetActorLocation()) < Best)
+			{
+				Best = FVector::DistSquared(LB->GetActorLocation(), P->GetActorLocation());
+				TestBox = LB;
+			}
+		}
+		if (TestBox.IsValid())
+		{
+			P->bAutoPilot = false;
+			const FVector Front = TestBox->GetActorRotation().RotateVector(FVector(0.f, 170.f, 0.f));
+			P->SetActorLocation(TestBox->GetActorLocation() + Front + FVector(0, 0, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			P->GetCharacterMovement()->StopMovementImmediately();
+			if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+			{
+				PC->SetControlRotation(FRotator(-18.f, (-Front).Rotation().Yaw, 0.f));
+			}
+		}
+	}
+	if (At(15.2f)) TestShot(TEXT("03a_lunchbox"));
+	if (At(16.f))
+	{
+		Interact();
+		if (State != ECramwichState::LevelUp && TestBox.IsValid())
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Cramwich] test: out of reach of the lunchbox, opening it directly"));
+			OpenLunchbox(TestBox.Get());
+		}
+	}
+	if (At(17.f)) TestShot(TEXT("03b_lunchbox_cards"));
+	if (At(18.f)) { ChooseOffer(0); if (P) P->bAutoPilot = true; }
+	if (At(19.4f))
+	{
+		// the next stage's box: it comes out, and a second call while it waits brings out nothing
+		SpawnStageLunchbox();
+		SpawnStageLunchbox();
+		int32 Out = 0;
+		for (const TWeakObjectPtr<ACramwichLunchbox>& LB : Lunchboxes) Out += LB.IsValid() && LB->IsReady();
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] test: %d lunchbox out after two stage calls (want 1)"), Out);
+		Notify(TEXT("ELITE INCOMING"), FLinearColor(0.9f, 0.3f, 1.f), false, TEXT("It drops a pile of tips"), 2.5f);
+	}
 	if (At(20.f)) TestShot(TEXT("03_stack_combat"));
-	if (At(21.f) && P) { P->PendingLevelUps = 1; }
+	// a slash caught mid-swing: Toast on open floor at the start, a close crowd in front of the camera, and time
+	// slowed so the 0.15 s swing lasts long enough to photograph (the test clock runs on real time)
+	if (At(20.1f) && P)
+	{
+		P->bAutoPilot = false;
+		P->SetMoveInput(FVector2D::ZeroVector);
+		const float Yaw = (ArenaCenter - StartLoc).Rotation().Yaw;
+		P->SetActorLocationAndRotation(StartLoc + FVector(0, 0, 10.f), FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		P->GetCharacterMovement()->StopMovementImmediately();
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			PC->SetControlRotation(FRotator(-20.f, Yaw, 0.f));
+		}
+		if (Combat)
+		{
+			for (ACramwichEnemy* E : TArray<ACramwichEnemy*>(Combat->GetEnemies()))
+			{
+				if (IsValid(E) && FVector::Dist2D(E->GetActorLocation(), StartLoc) < 900.f) E->Destroy();
+			}
+		}
+	}
+	if (At(20.45f) && P)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 0.15f);
+		const FRotator CamYaw(0.f, P->GetControlRotation().Yaw, 0.f);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			FVector At2;
+			const FVector Want = P->GetActorLocation() + CamYaw.RotateVector(FVector(185.f, -160.f + 80.f * i, 0.f));
+			if (FindSpawnPoint(Want, 0.f, 40.f, At2)) SpawnEnemy(EEnemyKind::Gherkin, At2, false);
+		}
+		P->DebugSlashNow();
+	}
+	// photograph the swing by how far along it is, not by the clock (it starts a beat after the crowd lands)
+	static bool bSlashShot = false;
+	if (TestTime > 20.45f && TestTime < 21.6f && !bSlashShot && Combat && Combat->GetSwingAge() >= 0.45f && Combat->GetSwingAge() < 1.f)
+	{
+		TestShot(TEXT("03c_slash"));
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] test: swing at %.2f of its arc"), Combat->GetSwingAge());
+		bSlashShot = true;
+	}
+	if (At(21.6f) && P)
+	{
+		UGameplayStatics::SetGlobalTimeDilation(this, 1.f);
+		P->bAutoPilot = true;
+	}
+	if (At(21.7f) && P) { P->PendingLevelUps = 1; }
 	if (At(22.5f)) TestShot(TEXT("04_levelup"));
 	if (At(23.5f)) ChooseOffer(0);
 	if (At(24.f)) { NextBossTime = RunTime; }

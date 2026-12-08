@@ -12,7 +12,7 @@ The arena the sandwich plays in: the bottom shelf of a fridge, at the scale of a
 | Elevation | A 2.8 m ice glacier, a 2.2 m broccoli bluff, 5 snowbanks and 14 frost hills, plus climbable cake, lasagna, tupperware and mushroom landmarks |
 | Props | 141 meshes, about 77,000 triangles |
 | Textures | 114 pixel textures (16-128 px), nearest filtering |
-| Gameplay | 6 lunchboxes, 5 jello bounce pads, 12 enemy spawn points, slow and slippery zones |
+| Gameplay | 6 lunchboxes (the game hides them at the start of a run and brings one out halfway through each stage, at a random spot; the level's spots are perches it sometimes reuses), 5 jello bounce pads, 12 enemy spawn points, slow and slippery zones |
 
 ## Files
 

@@ -120,10 +120,10 @@ namespace Cramwich
 		{
 			switch (Next)
 			{
-			case 2: L.Add(TEXT("+1 toothpick")); break;
-			case 3: L.Add(TEXT("+1 pierce")); L.Add(TEXT("+20% damage")); break;
-			case 4: L.Add(TEXT("+1 toothpick")); break;
-			default: L.Add(TEXT("+2 pierce")); L.Add(TEXT("-20% cooldown")); break;
+			case 2: L.Add(TEXT("+1 slash, back the other way")); break;
+			case 3: L.Add(TEXT("+25% reach")); L.Add(TEXT("+20% damage")); break;
+			case 4: L.Add(TEXT("+1 slash")); break;
+			default: L.Add(TEXT("Slashes spin all the way round")); L.Add(TEXT("-20% cooldown")); break;
 			}
 			L.Add(FString::Printf(TEXT("+%s toothpick damage"), *Pct(0.08f * RM)));
 			return L;
@@ -177,7 +177,7 @@ namespace Cramwich
 		case ECondiment::Chopsticks: L.Add(FString::Printf(TEXT("+%s pickup range"), *Pct(S))); break;
 		case ECondiment::Jello: L.Add(TEXT("+1 jump in the air")); break;
 		case ECondiment::GoldCap: L.Add(FString::Printf(TEXT("+%s luck"), *Pct(S))); L.Add(TEXT("Rarer cards, more tips")); break;
-		case ECondiment::Milk: L.Add(TEXT("+1 projectile for every weapon")); break;
+		case ECondiment::Milk: L.Add(TEXT("+1 projectile for every weapon")); L.Add(TEXT("+1 toothpick slash")); break;
 		case ECondiment::Carrot: L.Add(FString::Printf(TEXT("+%s projectile speed"), *Pct(S))); L.Add(FString::Printf(TEXT("+%s duration"), *Pct(S))); break;
 		default: break;
 		}

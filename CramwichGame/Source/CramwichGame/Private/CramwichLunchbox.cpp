@@ -81,7 +81,7 @@ void ACramwichLunchbox::Open()
 		return;
 	}
 	bReady = false;
-	RefillLeft = RefillTime;
+	VanishIn = 1.8f;
 	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
 	{
 		GI->PlaySfx(TEXT("SFX_Chest"), 0.9f, 0.f, 0.f);
@@ -97,10 +97,40 @@ void ACramwichLunchbox::Open()
 	}
 }
 
-void ACramwichLunchbox::ResetBox()
+void ACramwichLunchbox::Stow()
 {
+	bReady = false;
+	bGone = true;
+	VanishIn = 0.f;
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+}
+
+void ACramwichLunchbox::PlaceAt(const FVector& Loc, float Yaw)
+{
+	SetActorLocationAndRotation(Loc, FRotator(0.f, Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	bReady = true;
-	RefillLeft = 0.f;
+	bGone = false;
+	LidAngle = 0.f;
+	PopT = 1.f;
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+}
+
+void ACramwichLunchbox::Reappear(const FVector& Loc, float Yaw)
+{
+	PlaceAt(Loc, Yaw);
+	PopT = 0.f;
+	LastScale = 0.01f;
+	SetActorScale3D(FVector(LastScale));
+	if (ACramwichGameMode* GM = GetWorld()->GetAuthGameMode<ACramwichGameMode>())
+	{
+		if (GM->Combat)
+		{
+			GM->Combat->Burst(Loc + FVector(0, 0, 80.f), FLinearColor(1.f, 0.85f, 0.3f), 20, 500.f, 0.8f, true, 0.4f);
+			GM->Combat->Ring(Loc + FVector(0, 0, 10.f), 40.f, 360.f, 0.5f, FLinearColor(1.f, 0.8f, 0.3f));
+		}
+	}
 }
 
 void ACramwichLunchbox::Tick(float Dt)
@@ -108,16 +138,45 @@ void ACramwichLunchbox::Tick(float Dt)
 	Super::Tick(Dt);
 	Clock += Dt;
 	ACramwichGameMode* GM = GetWorld()->GetAuthGameMode<ACramwichGameMode>();
-	if (!bReady && GM && GM->IsPlaying())
+	if (bGone)
 	{
-		RefillLeft -= Dt;
-		if (RefillLeft <= 0.f)
+		return; // out of sight until the game mode brings it out again
+	}
+	if (!bReady)
+	{
+		// opened: it stays a moment with the lid up, then shrinks away in a puff
+		VanishIn -= Dt;
+		if (VanishIn <= 0.f)
 		{
-			ResetBox();
-			GM->Notify(TEXT("A LUNCHBOX REFILLED"), FLinearColor(1.f, 0.8f, 0.3f), false, TEXT(""), 2.f);
+			bGone = true;
+			SetActorHiddenInGame(true);
+			SetActorEnableCollision(false);
+			if (GM && GM->Combat)
+			{
+				GM->Combat->Burst(GetActorLocation() + FVector(0, 0, 60.f), FLinearColor(1.f, 0.95f, 0.8f), 14, 380.f, 0.7f, false, 0.5f);
+			}
+			return;
 		}
 	}
-	// lid springs open when used, and shuts with a snap when it refills
+	PopT = FMath::Min(1.f, PopT + Dt / 0.45f);
+	float Scale = 1.f;
+	if (PopT < 1.f)
+	{
+		const float T = PopT - 1.f; // ease-out with a little overshoot
+		Scale = 1.f + 2.7f * T * T * T + 1.7f * T * T;
+	}
+	if (!bReady && VanishIn < 0.3f)
+	{
+		Scale *= VanishIn / 0.3f;
+	}
+	Scale = FMath::Max(Scale, 0.01f);
+	if (!FMath::IsNearlyEqual(Scale, LastScale, 0.001f))
+	{
+		LastScale = Scale;
+		SetActorScale3D(FVector(Scale));
+	}
+
+	// lid springs open when used (a box that turns up again starts shut)
 	const float Target = bReady ? 0.f : OpenAngle;
 	LidAngle = FMath::FInterpTo(LidAngle, Target, Dt, bReady ? 14.f : 7.f);
 	const float Rattle = bReady ? FMath::Max(0.f, FMath::Sin(Clock * 9.f)) * FMath::Max(0.f, FMath::Sin(Clock * 0.9f) - 0.6f) * 12.f : 0.f;

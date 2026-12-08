@@ -61,6 +61,21 @@ namespace CwLay
 	constexpr float BackW = 300.f, BtnH = 64.f;
 }
 
+// In-game HUD: every group sits on its own plate, sized to what it holds, a fixed margin from the screen edge.
+namespace CwHud
+{
+	constexpr float M = 24.f;                         // screen edge to plate
+	constexpr float Top = 30.f;                       // first plate row, under the XP bar
+	constexpr float Gap = 12.f;                       // between stacked plates
+	constexpr float Timer = 36.f;                     // the run clock
+	constexpr float MapW = 300.f;
+	constexpr float NoteW = 420.f;                    // widest side notice
+	constexpr float BuildX = M + 3.f, BuildY = 1080.f - M - 77.f; // fillings row (PaintBuild adds a 3-unit border)
+	const FLinearColor Fill(0.06f, 0.04f, 0.08f, 0.84f);
+	// markers stay in the open middle of the screen, clear of every plate
+	constexpr float SafeTop = 290.f, SafeBottom = 780.f;
+}
+
 static float EaseOut(float T)
 {
 	T = FMath::Clamp(T, 0.f, 1.f);
@@ -122,7 +137,8 @@ struct SCramwichScreen::FPainter
 	void Draw(const FString& T, float X, float Y, float Size, const FLinearColor& C, float AlignX, bool bShadow, bool bOutline, bool bText)
 	{
 		if (T.IsEmpty() || C.A <= 0.001f) return;
-		const FSlateFontInfo F = Font(Size, bOutline, bText);
+		FSlateFontInfo F = Font(Size, bOutline, bText);
+		F.OutlineSettings.OutlineColor.A *= C.A; // fade the outline with the text, or a fading line turns to a dark smudge
 		const FVector2D Sz = Measure(T, Size, bOutline, bText);
 		const float X0 = X - Sz.X * AlignX;
 		if (bShadow)
@@ -794,7 +810,7 @@ void SCramwichScreen::PaintHUD(FPainter& P) const
 		}
 	}
 
-	// damage numbers
+	// damage numbers: small, so a crowd of them doesn't bury the fight
 	if (C)
 	{
 		for (const FCwDamageNumber& D : C->GetDamageNumbers())
@@ -806,13 +822,13 @@ void SCramwichScreen::PaintHUD(FPainter& P) const
 				continue;
 			}
 			const float T = D.Age;
-			const float Pop = T < 0.12f ? 1.f + (0.12f - T) * 4.f : 1.f;
+			const float Pop = T < 0.12f ? 1.f + (0.12f - T) * 3.f : 1.f;
 			const float Alpha = T < 0.55f ? 1.f : FMath::Max(0.f, 1.f - (T - 0.55f) / 0.35f);
-			const float Size = (D.bPlayer ? 34.f : (D.bCrit ? 32.f : (D.Value >= 40.f ? 26.f : 22.f))) * Pop;
+			const float Size = (D.bPlayer || D.bCrit || D.Value >= 40.f ? CwType::Head : CwType::Label) * Pop;
 			const FLinearColor Col = D.bPlayer ? CwCol::Tomato : (D.bCrit ? CwCol::Mustard : CwCol::Cream);
 			const FString Txt = D.bPlayer ? FString::Printf(TEXT("-%d"), FMath::RoundToInt(D.Value))
 				: (D.bCrit ? FString::Printf(TEXT("%d!"), FMath::RoundToInt(D.Value)) : FString::FromInt(FMath::Max(1, FMath::RoundToInt(D.Value))));
-			P.Text(Txt, V.X + D.Drift.X * T, V.Y - 70.f * T - 20.f, Size, CwCol::A(Col, Alpha), 0.5f, false);
+			P.Text(Txt, V.X + D.Drift.X * T, V.Y - 60.f * T - 16.f, Size, CwCol::A(Col, Alpha), 0.5f, false);
 		}
 	}
 
@@ -822,120 +838,160 @@ void SCramwichScreen::PaintHUD(FPainter& P) const
 	P.Box(0, 2, VW_ * XPFrac, 11.f, CwCol::Sky);
 	P.Box(0, 2, VW_ * XPFrac, 3.f, FLinearColor(1, 1, 1, 0.35f));
 
-	// health + level
-	const float HX = 32.f, HY = 36.f;
-	P.Frame(HX - 14.f, HY - 12.f, 476.f, 112.f, FLinearColor(0.35f, 0.27f, 0.4f), FLinearColor(0.06f, 0.04f, 0.08f, 0.82f), 3.f);
-	P.Text(TEXT("♥"), HX + 4.f, HY + 2.f, 30.f, CwCol::Tomato);
-	P.Bar(HX + 46.f, HY + 4.f, 390.f, 30.f, HPFrac, HPFrac < 0.3f ? FLinearColor(1.f, 0.2f, 0.15f) : FLinearColor(0.9f, 0.22f, 0.25f));
-	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Pl->HP), FMath::RoundToInt(Pl->Stats.MaxHP)), HX + 241.f, HY + 7.f, 20.f, CwCol::Cream, 0.5f);
-	P.Text(FString::Printf(TEXT("LV %d"), Pl->Level), HX + 4.f, HY + 50.f, 30.f, CwCol::Sky);
-	// cheese shield charges + slide cooldown
-	float SX = HX + 140.f;
-	if (Pl->GetShieldMax() > 0)
+	// ---- health plate, top left: HP bar on one row; level, cheese charges and slide on the next
+	const float PX = CwHud::M, PY = CwHud::Top, PH = 112.f, In = 22.f;
+	const FString LvTxt = FString::Printf(TEXT("LV %d"), Pl->Level);
+	const float LvW = P.Measure(LvTxt, CwType::Head).X;
+	const float SlideW = P.Measure(TEXT("SLIDE"), CwType::Label).X;
+	const int32 Shields = Pl->GetShieldMax();
+	const float ShieldsW = Shields > 0 ? Shields * 40.f + 8.f : 0.f;
+	const float PW = FMath::Max(440.f, In + LvW + 20.f + ShieldsW + SlideW + 12.f + 80.f + In);
+	P.Frame(PX, PY, PW, PH, CwCol::Edge, CwHud::Fill, 3.f);
+	const float InL = PX + In, InR = PX + PW - In;
+	const float R1 = PY + 38.f;
+	P.Text(TEXT("♥"), InL + 12.f, FPainter::CapTop(R1, CwType::Head), CwType::Head, CwCol::Tomato, 0.5f);
+	const float HBX = InL + 40.f, HBW = InR - HBX, HBH = 30.f;
+	P.Bar(HBX, R1 - HBH * 0.5f, HBW, HBH, HPFrac, HPFrac < 0.3f ? FLinearColor(1.f, 0.2f, 0.15f) : FLinearColor(0.9f, 0.22f, 0.25f));
+	P.Text(FString::Printf(TEXT("%d / %d"), FMath::CeilToInt(Pl->HP), FMath::RoundToInt(Pl->Stats.MaxHP)),
+		HBX + HBW * 0.5f, FPainter::CapTop(R1, CwType::Label), CwType::Label, CwCol::Cream, 0.5f);
+	const float R2 = PY + 80.f;
+	P.Text(LvTxt, InL, FPainter::CapTop(R2, CwType::Head), CwType::Head, CwCol::Sky);
+	float SX = InL + LvW + 20.f;
+	for (int32 i = 0; i < Shields; ++i)
 	{
-		for (int32 i = 0; i < Pl->GetShieldMax(); ++i)
+		const bool bFull = Pl->GetShieldCharges() >= i + 1;
+		P.Image(IconBrush(TEXT("Cheese")), SX, R2 - 16.f, 32.f, 32.f, bFull ? FLinearColor::White : FLinearColor(0.3f, 0.3f, 0.3f, 0.7f));
+		if (!bFull && Pl->GetShieldCharges() > i)
 		{
-			const bool bFull = Pl->GetShieldCharges() >= i + 1;
-			P.Image(IconBrush(TEXT("Cheese")), SX, HY + 46.f, 38.f, 38.f, bFull ? FLinearColor::White : FLinearColor(0.3f, 0.3f, 0.3f, 0.7f));
-			if (!bFull && Pl->GetShieldCharges() > i)
-			{
-				P.Bar(SX + 2.f, HY + 86.f, 34.f, 4.f, Pl->GetShieldRechargeFrac(), CwCol::Mustard);
-			}
-			SX += 44.f;
+			P.Bar(SX + 2.f, R2 + 18.f, 28.f, 3.f, Pl->GetShieldRechargeFrac(), CwCol::Mustard);
 		}
+		SX += 40.f;
 	}
+	SX += Shields > 0 ? 8.f : 0.f;
 	const float DashF = 1.f - Pl->GetDashCooldownFrac();
-	P.Text(TEXT("SLIDE"), SX + 8.f, HY + 54.f, 18.f, DashF >= 1.f ? CwCol::Cream : CwCol::Muted);
-	const float SlideBarX = SX + 8.f + P.Measure(TEXT("SLIDE"), 18.f).X + 16.f;
-	const float SlideBarW = FMath::Max(50.f, FMath::Min(150.f, HX + 446.f - SlideBarX));
-	P.Bar(SlideBarX, HY + 58.f, SlideBarW, 12.f, DashF, DashF >= 1.f ? CwCol::Lettuce : FLinearColor(0.5f, 0.5f, 0.55f));
+	P.Text(TEXT("SLIDE"), SX, FPainter::CapTop(R2, CwType::Label), CwType::Label, DashF >= 1.f ? CwCol::Cream : CwCol::Muted);
+	const float SBX = SX + SlideW + 12.f;
+	P.Bar(SBX, R2 - 5.f, FMath::Max(40.f, InR - SBX), 10.f, DashF, DashF >= 1.f ? CwCol::Lettuce : FLinearColor(0.5f, 0.5f, 0.55f));
 	if (Pl->IsGliding())
 	{
-		P.Text(TEXT("GLIDING"), HX + 4.f, HY + 104.f, 20.f, CwCol::Lettuce);
+		const float GW = P.Measure(TEXT("GLIDING"), CwType::Label).X + 2.f * In;
+		const float GY = PY + PH + CwHud::Gap;
+		P.Frame(PX, GY, GW, 44.f, CwCol::Edge, CwHud::Fill, 3.f);
+		P.Text(TEXT("GLIDING"), PX + GW * 0.5f, FPainter::CapTop(GY + 22.f, CwType::Label), CwType::Label, CwCol::Lettuce, 0.5f);
 	}
+
+	// ---- minimap, top right
+	const FVector2D ArenaSize = G->GetArenaMax() - G->GetArenaMin();
+	const float MW = CwHud::MapW, MH = MW * ArenaSize.Y / FMath::Max(1.f, ArenaSize.X);
+	PaintMinimap(P, VW_ - CwHud::M - 10.f - MW, CwHud::Top + 10.f, MW, MH);
+	const float MapBottom = CwHud::Top + MH + 20.f;
+	// what's left between the two corner plates, for anything centred
+	const float Side = FMath::Max(PX + PW, CwHud::M + MW + 20.f) + 24.f;
+	const float MidW = FMath::Max(240.f, VW_ - 2.f * Side);
 
 	const bool bPlaying = G->GetState() == ECramwichState::Playing;
-	// minimap
-	const FVector2D ArenaSize = G->GetArenaMax() - G->GetArenaMin();
-	const float MW = 300.f, MH = MW * ArenaSize.Y / FMath::Max(1.f, ArenaSize.X);
-	PaintMinimap(P, VW_ - MW - 34.f, 36.f, MW, MH);
 	if (bPlaying)
 	{
-	// timer, kills, wave
-	const float RT = G->GetRunTime();
-	P.Text(Cramwich::FormatTime(RT), VW_ * 0.5f, 26.f, 54.f, CwCol::Cream, 0.5f);
-	P.Text(FString::Printf(TEXT("KILLS %d   •   WAVE %d"), C ? C->Kills : 0, G->GetWave()), VW_ * 0.5f, FPainter::CapTop(124.f, CwType::Label), CwType::Label, CwCol::Muted, 0.5f);
-	const float ToBoss = 180.f - FMath::Fmod(RT, 180.f);
-	if (!G->GetBoss() && ToBoss < 20.f)
-	{
-		P.Text(FString::Printf(TEXT("THE CLUB IN %d"), FMath::CeilToInt(ToBoss)), VW_ * 0.5f, FPainter::CapTop(164.f, CwType::Head), CwType::Head,
-			CwCol::A(CwCol::Tomato, 0.6f + 0.4f * FMath::Sin(P.Now * 8.0)), 0.5f);
-	}
+		// ---- run clock, top centre, with kills and wave under it
+		const float RT = G->GetRunTime();
+		const FString TimeTxt = Cramwich::FormatTime(RT);
+		const FString KillTxt = FString::Printf(TEXT("KILLS %d  ·  WAVE %d"), C ? C->Kills : 0, G->GetWave());
+		const float TW = FMath::Max(P.Measure(TimeTxt, CwHud::Timer).X, P.Measure(KillTxt, CwType::Label).X) + 2.f * 28.f;
+		const float TH = 108.f;
+		P.Frame(VW_ * 0.5f - TW * 0.5f, CwHud::Top, TW, TH, CwCol::Edge, CwHud::Fill, 3.f);
+		P.Text(TimeTxt, VW_ * 0.5f, FPainter::CapTop(CwHud::Top + 42.f, CwHud::Timer), CwHud::Timer, CwCol::Cream, 0.5f);
+		P.Text(KillTxt, VW_ * 0.5f, FPainter::CapTop(CwHud::Top + 84.f, CwType::Label), CwType::Label, CwCol::Soft, 0.5f);
+		float Below = CwHud::Top + TH + CwHud::Gap;
 
-	// boss bar
-	if (ACramwichEnemy* Boss = G->GetBoss())
-	{
-		if (Boss->IsAlive())
+		const float ToBoss = 180.f - FMath::Fmod(RT, 180.f);
+		ACramwichEnemy* Boss = G->GetBoss();
+		if (Boss && Boss->IsAlive())
 		{
-			const float BW = FMath::Min(900.f, VW_ - 760.f);
-			const float BX = VW_ * 0.5f - BW * 0.5f;
-			P.Image(IconBrush(TEXT("ClubSandwich")), BX - 64.f, 152.f, 56.f, 56.f);
-			P.Text(Boss->DisplayName, BX, FPainter::CapTop(166.f, CwType::Head), CwType::Head, CwCol::Tomato);
-			P.Bar(BX, 186.f, BW, 22.f, Boss->HP / FMath::Max(1.f, Boss->MaxHP), FLinearColor(0.85f, 0.15f, 0.12f));
+			// ---- boss plate: portrait, name, health
+			const float BW = FMath::Min(760.f, MidW);
+			const float BX = VW_ * 0.5f - BW * 0.5f, BH = 80.f;
+			P.Frame(BX, Below, BW, BH, CwCol::Tomato * FLinearColor(0.6f, 0.6f, 0.6f, 1.f), CwHud::Fill, 3.f);
+			P.Image(IconBrush(TEXT("ClubSandwich")), BX + 18.f, Below + BH * 0.5f - 24.f, 48.f, 48.f);
+			const float NX = BX + 80.f, NW = BW - 80.f - In;
+			P.TextFit(Boss->DisplayName, NX, FPainter::CapTop(Below + 28.f, CwType::Head), CwType::Head, NW, CwCol::Tomato);
+			P.Bar(NX, Below + 48.f, NW, 16.f, Boss->HP / FMath::Max(1.f, Boss->MaxHP), FLinearColor(0.85f, 0.15f, 0.12f));
+			Below += BH + CwHud::Gap;
 		}
-	}
-
-	// notices: big ones in the middle, small ones down the right side
-	int32 Small = 0;
-	for (const FCwNotice& N : G->GetNotices())
-	{
-		const float A = N.Age < N.Life - 0.4f ? 1.f : FMath::Max(0.f, (N.Life - N.Age) / 0.4f);
-		if (N.bBig)
+		else if (ToBoss < 20.f)
 		{
-			const float Pop = EaseBack(N.Age / 0.35f);
-			const float Size = 64.f * (0.6f + 0.4f * Pop);
-			P.Text(N.Text, VW_ * 0.5f, 250.f, Size, CwCol::A(N.Color, A), 0.5f);
-			if (!N.Sub.IsEmpty())
+			P.Text(FString::Printf(TEXT("THE CLUB IN %d"), FMath::CeilToInt(ToBoss)), VW_ * 0.5f, FPainter::CapTop(Below + 22.f, CwType::Head), CwType::Head,
+				CwCol::A(CwCol::Tomato, 0.6f + 0.4f * FMath::Sin(P.Now * 8.0)), 0.5f);
+		}
+
+		// ---- notices: big ones across the middle, small ones stacked under the minimap
+		const float BigW = FMath::Min(MidW, VW_ - 2.f * (CwHud::M + CwHud::NoteW + 24.f));
+		float NoteY = MapBottom + CwHud::Gap;
+		for (const FCwNotice& N : G->GetNotices())
+		{
+			const float A = N.Age < N.Life - 0.4f ? 1.f : FMath::Max(0.f, (N.Life - N.Age) / 0.4f);
+			if (N.bBig)
 			{
-				// a fixed line under the full-size headline, on a dark plate so the thin face reads over bright scenery
-				const float SubCY = 250.f + 64.f * 1.45f + 18.f;
-				const float SubW = P.Measure(N.Sub, CwType::Lede, true, true).X;
-				P.Box(VW_ * 0.5f - SubW * 0.5f - 18.f, SubCY - 22.f, SubW + 36.f, 44.f, FLinearColor(0.02f, 0.01f, 0.04f, 0.55f * A));
-				P.Body(N.Sub, VW_ * 0.5f, FPainter::CapTop(SubCY, CwType::Lede), CwType::Lede, CwCol::A(CwCol::Cream, A), 0.5f, true);
+				const float CY = 312.f;
+				const float Fit = P.FitSize(N.Text, CwType::Hero, BigW, true, false);
+				const float Size = Fit * (0.6f + 0.4f * EaseBack(N.Age / 0.35f));
+				P.Text(N.Text, VW_ * 0.5f, FPainter::CapTop(CY, Size), Size, CwCol::A(N.Color, A), 0.5f);
+				if (!N.Sub.IsEmpty())
+				{
+					// a fixed line under the full-size headline, on a dark plate so the thin face reads over bright scenery
+					const float SubCY = CY + CwType::Hero * 0.6f + 40.f;
+					const float SubSize = P.FitSize(N.Sub, CwType::Lede, BigW - 48.f, false, true);
+					const float SubW = P.Measure(N.Sub, SubSize, false, true).X;
+					P.Box(VW_ * 0.5f - SubW * 0.5f - 24.f, SubCY - 24.f, SubW + 48.f, 48.f, FLinearColor(0.02f, 0.01f, 0.04f, 0.7f * A));
+					P.Body(N.Sub, VW_ * 0.5f, FPainter::CapTop(SubCY, SubSize), SubSize, CwCol::A(CwCol::Cream, A), 0.5f);
+				}
+			}
+			else
+			{
+				const float NH = N.Sub.IsEmpty() ? 44.f : 76.f;
+				if (NoteY + NH > CwHud::SafeBottom)
+				{
+					continue; // never down into the build and tips
+				}
+				const float TxtW = FMath::Max(P.Measure(N.Text, CwType::Label).X, N.Sub.IsEmpty() ? 0.f : P.Measure(N.Sub, CwType::Body, false, true).X);
+				const float NW = FMath::Min(CwHud::NoteW, TxtW + 2.f * In);
+				const float NX = VW_ - CwHud::M - NW + (1.f - EaseOut(N.Age / 0.25f)) * (NW + CwHud::M + 20.f);
+				P.Frame(NX, NoteY, NW, NH, CwCol::Edge, CwCol::A(CwHud::Fill, A), 3.f);
+				P.TextFit(N.Text, NX + In, FPainter::CapTop(NoteY + 22.f, CwType::Label), CwType::Label, NW - 2.f * In, CwCol::A(N.Color, A));
+				if (!N.Sub.IsEmpty())
+				{
+					P.BodyFit(N.Sub, NX + In, FPainter::CapTop(NoteY + 52.f, CwType::Body), CwType::Body, NW - 2.f * In, CwCol::A(CwCol::Cream, A * 0.9f));
+				}
+				NoteY += NH + CwHud::Gap * 0.5f;
 			}
 		}
-		else
-		{
-			const float Slide = (1.f - EaseOut(N.Age / 0.25f)) * 200.f;
-			const float Y = 40.f + MH + 30.f + Small * 44.f;
-			P.Text(N.Text, VW_ - 36.f + Slide, Y, 24.f, CwCol::A(N.Color, A), 1.f);
-			if (!N.Sub.IsEmpty())
-			{
-				const FVector2D Sz = P.Measure(N.Text, 24.f);
-				P.Body(N.Sub, VW_ - 50.f - Sz.X + Slide, Y + 4.f, CwType::Body, CwCol::A(CwCol::Cream, A * 0.9f), 1.f, true);
-			}
-			++Small;
-		}
 	}
-	} // bPlaying
 
-	// build: toothpick + fillings, and condiments above
-	PaintBuild(P, 32.f, 1080.f - 196.f, false);
+	// ---- build, bottom left: toothpick + fillings, condiments above
+	PaintBuild(P, CwHud::BuildX, CwHud::BuildY, false);
 
-	// tips
-	P.Image(IconBrush(TEXT("TipCoin")), VW_ - 112.f, 1080.f - 116.f, 72.f, 72.f);
-	P.Text(FString::FromInt(Pl->Tips), VW_ - 124.f, 1080.f - 106.f, 46.f, CwCol::Mustard, 1.f);
-	P.Text(FString::Printf(TEXT("REROLLS %d"), Pl->Rerolls), VW_ - 40.f, 1080.f - 36.f, 18.f, CwCol::Muted, 1.f);
+	// ---- tips and rerolls, bottom right, on one plate
+	{
+		const FString TipTxt = FString::FromInt(Pl->Tips);
+		const FString RrTxt = FString::Printf(TEXT("REROLLS %d"), Pl->Rerolls);
+		const float TipW = P.Measure(TipTxt, CwType::Menu).X, RrW = P.Measure(RrTxt, CwType::Label).X;
+		const float W = In + 44.f + 12.f + TipW + 26.f + RrW + In, H = 68.f;
+		const float X0 = VW_ - CwHud::M - W, Y0 = 1080.f - CwHud::M - H, CY = Y0 + H * 0.5f;
+		P.Frame(X0, Y0, W, H, CwCol::Edge, CwHud::Fill, 3.f);
+		P.Image(IconBrush(TEXT("TipCoin")), X0 + In, CY - 22.f, 44.f, 44.f);
+		const float TX = X0 + In + 44.f + 12.f;
+		P.Text(TipTxt, TX, FPainter::CapTop(CY, CwType::Menu), CwType::Menu, CwCol::Mustard);
+		P.Box(TX + TipW + 12.f, CY - 14.f, 2.f, 28.f, CwCol::Edge);
+		P.Text(RrTxt, X0 + W - In, FPainter::CapTop(CY, CwType::Label), CwType::Label, CwCol::Soft, 1.f);
+	}
 
-	// interaction prompt
+	// ---- interaction prompt, above the build row
 	const FString Prompt = G->GetPrompt();
-	if (!Prompt.IsEmpty() && G->GetState() == ECramwichState::Playing)
+	if (!Prompt.IsEmpty() && bPlaying)
 	{
-		const FVector2D Sz = P.Measure(Prompt, 28.f);
-		const float W = Sz.X + 60.f;
-		const float Y = 1080.f - 290.f + FMath::Sin(P.Now * 5.0) * 3.f;
-		P.Frame(VW_ * 0.5f - W * 0.5f, Y, W, 62.f, CwCol::Mustard, FLinearColor(0.1f, 0.06f, 0.08f, 0.9f), 3.f);
-		P.Text(Prompt, VW_ * 0.5f, Y + 14.f, 28.f, CwCol::Cream, 0.5f);
+		const float W = P.Measure(Prompt, CwType::Head).X + 2.f * 28.f, H = 56.f;
+		const float Y = 1080.f - 250.f + FMath::Sin(P.Now * 5.0) * 3.f;
+		P.Frame(VW_ * 0.5f - W * 0.5f, Y, W, H, CwCol::Mustard, FLinearColor(0.1f, 0.06f, 0.08f, 0.9f), 3.f);
+		P.Text(Prompt, VW_ * 0.5f, FPainter::CapTop(Y + H * 0.5f, CwType::Head), CwType::Head, CwCol::Cream, 0.5f);
 	}
 }
 
@@ -946,6 +1002,14 @@ void SCramwichScreen::PaintBuild(FPainter& P, float X, float Y, bool bLarge) con
 	{
 		return;
 	}
+	auto Pips = [&](float PX, float PY, float W, float H, int32 Level, int32 MaxLevel, const FLinearColor& Col)
+	{
+		const float PW = W / FMath::Max(1, MaxLevel);
+		for (int32 i = 0; i < MaxLevel; ++i)
+		{
+			P.Box(PX + i * PW, PY, PW - 2.f, H, i < Level ? Col : FLinearColor(0.25f, 0.22f, 0.28f));
+		}
+	};
 	const float Sz = bLarge ? 76.f : 64.f;
 	const float Gap = bLarge ? 14.f : 10.f;
 	float CX = X;
@@ -954,11 +1018,7 @@ void SCramwichScreen::PaintBuild(FPainter& P, float X, float Y, bool bLarge) con
 		P.Box(CX - 3.f, Y - 3.f, Sz + 6.f, Sz + 16.f, CwCol::Ink);
 		P.Box(CX, Y, Sz, Sz + 10.f, FLinearColor(0.14f, 0.1f, 0.17f, 0.9f));
 		P.Image(IconBrush(Icon), CX + 4.f, Y + 2.f, Sz - 8.f, Sz - 8.f);
-		const float PW = (Sz - 8.f) / MaxLevel;
-		for (int32 i = 0; i < MaxLevel; ++i)
-		{
-			P.Box(CX + 4.f + i * PW, Y + Sz - 2.f, PW - 2.f, 7.f, i < Level ? Col : FLinearColor(0.25f, 0.22f, 0.28f));
-		}
+		Pips(CX + 4.f, Y + Sz - 2.f, Sz - 8.f, 7.f, Level, MaxLevel, Col);
 		CX += Sz + Gap;
 	};
 	Slot(TEXT("Toothpick"), Pl->ToothpickLevel, 5, Cramwich::ToothpickInfo().Color);
@@ -970,21 +1030,25 @@ void SCramwichScreen::PaintBuild(FPainter& P, float X, float Y, bool bLarge) con
 			Slot(Info.Icon, Pl->FillingLevel[F], Info.MaxLevel, Info.Color);
 		}
 	}
-	// condiments: small icons with their level
-	float KX = X;
+	// condiments: smaller tiles above, level as pips like the fillings, seven to a row
 	const float KS = bLarge ? 48.f : 42.f;
+	const float KPitch = KS + 8.f;
+	int32 K = 0;
 	for (int32 Cd = 0; Cd < (int32)ECondiment::MAX; ++Cd)
 	{
 		const int32 L = Pl->CondimentLevel[Cd];
-		if (L > 0)
+		if (L <= 0)
 		{
-			const float KY = Y - KS - 22.f;
-			P.Box(KX - 2.f, KY - 2.f, KS + 4.f, KS + 4.f, CwCol::Ink);
-			P.Box(KX, KY, KS, KS, FLinearColor(0.14f, 0.1f, 0.17f, 0.85f));
-			P.Image(IconBrush(Cramwich::CondimentInfo((ECondiment)Cd).Icon), KX + 2.f, KY + 2.f, KS - 4.f, KS - 4.f);
-			P.Text(FString::FromInt(L), KX + KS - 4.f, KY + KS - 20.f, 18.f, CwCol::Cream, 1.f);
-			KX += KS + 8.f;
+			continue;
 		}
+		const FUpgradeInfo& Info = Cramwich::CondimentInfo((ECondiment)Cd);
+		const float KX = X + (K % 7) * KPitch;
+		const float KY = Y - 15.f - (KS + 10.f) - (K / 7) * (KS + 20.f);
+		P.Box(KX - 2.f, KY - 2.f, KS + 4.f, KS + 12.f, CwCol::Ink);
+		P.Box(KX, KY, KS, KS + 8.f, FLinearColor(0.14f, 0.1f, 0.17f, 0.85f));
+		P.Image(IconBrush(Info.Icon), KX + 3.f, KY + 1.f, KS - 6.f, KS - 6.f);
+		Pips(KX + 3.f, KY + KS - 2.f, KS - 6.f, 5.f, L, Info.MaxLevel, Info.Color);
+		++K;
 	}
 }
 
@@ -1010,7 +1074,7 @@ void SCramwichScreen::PaintMinimap(FPainter& P, float X, float Y, float W, float
 	}
 	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : G->GetLunchboxes())
 	{
-		if (!LB.IsValid()) continue;
+		if (!LB.IsValid() || LB->IsGone()) continue;
 		const FVector2D M = ToMap(LB->GetActorLocation());
 		const bool bReady = LB->IsReady();
 		const float Pulse = bReady ? 1.f + 0.2f * FMath::Sin(P.Now * 5.0) : 1.f;
@@ -1047,12 +1111,13 @@ void SCramwichScreen::PaintWorldMarkers(FPainter& P) const
 		FVector2D V;
 		bool bBehind;
 		const float Dist = FVector::Dist(World, Pl->GetActorLocation()) / 100.f;
-		const bool bOn = Project(World, V, bBehind) && V.X > 40.f && V.Y > 140.f && V.X < P.VW - 40.f && V.Y < 1080.f - 160.f;
+		// on screen it floats over the thing; it hides rather than sit on a HUD plate
+		const bool bOn = Project(World, V, bBehind) && V.X > 60.f && V.X < P.VW - 60.f && V.Y > CwHud::SafeTop + 60.f && V.Y < CwHud::SafeBottom;
 		if (bOn)
 		{
-			const float Bob = FMath::Sin(P.Now * 4.0) * 6.f;
-			P.Image(IconBrush(Icon), V.X - 26.f, V.Y - 72.f + Bob, 52.f, 52.f);
-			P.Text(FString::Printf(TEXT("%dM"), FMath::RoundToInt(Dist)), V.X, V.Y - 18.f + Bob, 18.f, Col, 0.5f);
+			const float Bob = FMath::Sin(P.Now * 4.0) * 5.f;
+			P.Image(IconBrush(Icon), V.X - 20.f, V.Y - 62.f + Bob, 40.f, 40.f);
+			P.Text(FString::Printf(TEXT("%dM"), FMath::RoundToInt(Dist)), V.X, FPainter::CapTop(V.Y - 8.f + Bob, CwType::Label), CwType::Label, Col, 0.5f);
 		}
 		else if (bEdge && Dist > 6.f)
 		{
@@ -1067,20 +1132,28 @@ void SCramwichScreen::PaintWorldMarkers(FPainter& P) const
 			if (Local.X < 0.f && FMath::Abs(D.X) < 1.f) D.X = 1.f;
 			if (Local.X < 0.f) D.Y = FMath::Abs(D.Y) + FMath::Abs(D.X) * 0.3f; // behind: push toward the bottom corners
 			D = D.GetSafeNormal();
-			const FVector2D Ctr(P.VW * 0.5f, 560.f);
-			const float RX = P.VW * 0.5f - 70.f, RY = 380.f;
+			const FVector2D Ctr(P.VW * 0.5f, (CwHud::SafeTop + CwHud::SafeBottom) * 0.5f);
+			const float RX = P.VW * 0.5f - 70.f, RY = (CwHud::SafeBottom - CwHud::SafeTop) * 0.5f - 30.f;
 			const float K = FMath::Min(RX / FMath::Max(0.001f, FMath::Abs(D.X)), RY / FMath::Max(0.001f, FMath::Abs(D.Y)));
 			const FVector2D E = Ctr + D * K;
-			P.Image(IconBrush(Icon), E.X - 20.f, E.Y - 20.f, 40.f, 40.f, FLinearColor(1, 1, 1, 0.85f));
-			P.Text(FString::Printf(TEXT("%dM"), FMath::RoundToInt(Dist)), E.X, E.Y + 22.f, 16.f, CwCol::A(Col, 0.85f), 0.5f);
+			P.Image(IconBrush(Icon), E.X - 18.f, E.Y - 24.f, 36.f, 36.f, FLinearColor(1, 1, 1, 0.85f));
+			P.Text(FString::Printf(TEXT("%dM"), FMath::RoundToInt(Dist)), E.X, FPainter::CapTop(E.Y + 28.f, CwType::Label), CwType::Label, CwCol::A(Col, 0.85f), 0.5f);
 		}
 	};
+	// every closed lunchbox in view gets a marker; only the two nearest get an arrow on the screen edge
+	TArray<ACramwichLunchbox*> Ready;
 	for (const TWeakObjectPtr<ACramwichLunchbox>& LB : G->GetLunchboxes())
 	{
 		if (LB.IsValid() && LB->IsReady())
 		{
-			Marker(LB->GetActorLocation() + FVector(0, 0, 170.f), TEXT("Lunchbox"), CwCol::Mustard, true);
+			Ready.Add(LB.Get());
 		}
+	}
+	const FVector PL = Pl->GetActorLocation();
+	Ready.Sort([&](const ACramwichLunchbox& A, const ACramwichLunchbox& B) { return FVector::DistSquared(A.GetActorLocation(), PL) < FVector::DistSquared(B.GetActorLocation(), PL); });
+	for (int32 i = 0; i < Ready.Num(); ++i)
+	{
+		Marker(Ready[i]->GetActorLocation() + FVector(0, 0, 170.f), TEXT("Lunchbox"), CwCol::Mustard, i < 2);
 	}
 	if (!G->GetDeliLocation().IsZero())
 	{
@@ -1166,7 +1239,7 @@ void SCramwichScreen::PaintLevelUp(FPainter& P) const
 				CwType::Body, CwCol::Muted, 0.5f, true);
 		}
 	}
-	PaintBuild(P, 32.f, 1080.f - 196.f, false);
+	PaintBuild(P, CwHud::BuildX, CwHud::BuildY, false);
 }
 
 // ---------------------------------------------------------------- deli counter
@@ -1498,11 +1571,11 @@ void SCramwichScreen::PaintHowTo(FPainter& P) const
 
 	Heading(TEXT("THE RUN"), LX, Y + 506.f, LW);
 	const TCHAR* Rules[] = {
-		TEXT("Your toothpick throws itself. Just move."),
+		TEXT("Your toothpick slashes whatever gets close."),
 		TEXT("Crumbs are XP. Level up and pick a card."),
 		TEXT("Condiments boost your stats."),
-		TEXT("Jello pads launch you up to lunchboxes."),
-		TEXT("Lunchboxes hold rare cards, then refill."),
+		TEXT("Jello pads launch you up onto the climbs."),
+		TEXT("One lunchbox turns up halfway to each boss."),
 		TEXT("Spend bottle caps at the deli counter."),
 		TEXT("The Club Sandwich comes every 3 minutes."),
 	};

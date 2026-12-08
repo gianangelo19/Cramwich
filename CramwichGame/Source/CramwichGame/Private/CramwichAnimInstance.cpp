@@ -111,6 +111,7 @@ void FCramwichAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSec
 	Prev = A->Prev;
 	Blend = A->Blend;
 	StackHeight = A->StackHeight;
+	PropScale = A->PropScale;
 }
 
 static void AddComponentSpaceZ(FCompactPose& Pose, const FName Bone, float Z)
@@ -146,6 +147,22 @@ static void AddComponentSpaceZ(FCompactPose& Pose, const FName Bone, float Z)
 	Pose[CIdx].AddToTranslation(ParentRot.UnrotateVector(FVector(0, 0, Z)) / ParentScale);
 }
 
+static void ScaleBone(FCompactPose& Pose, const FName Bone, float S)
+{
+	const FBoneContainer& BC = Pose.GetBoneContainer();
+	const int32 SkelIndex = BC.GetPoseBoneIndexForBoneName(Bone);
+	if (SkelIndex == INDEX_NONE)
+	{
+		return;
+	}
+	const FCompactPoseBoneIndex CIdx = BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(SkelIndex));
+	if (CIdx == INDEX_NONE)
+	{
+		return;
+	}
+	Pose[CIdx].SetScale3D(Pose[CIdx].GetScale3D() * S);
+}
+
 bool FCramwichAnimProxy::Evaluate(FPoseContext& Output)
 {
 	if (!Cur.Seq)
@@ -166,6 +183,10 @@ bool FCramwichAnimProxy::Evaluate(FPoseContext& Output)
 	{
 		AddComponentSpaceZ(Output.Pose, FName("lid_lift"), StackHeight);
 		AddComponentSpaceZ(Output.Pose, FName("face_lift"), StackHeight * 0.5f);
+	}
+	if (PropScale < 0.999f)
+	{
+		ScaleBone(Output.Pose, FName("prop"), PropScale);
 	}
 	return true;
 }

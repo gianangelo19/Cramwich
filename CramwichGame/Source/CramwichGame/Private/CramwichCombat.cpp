@@ -243,21 +243,109 @@ void ACramwichCombat::DamageArea(const FVector& Center, float Radius, float Amou
 	}
 }
 
-// ------------------------------------------------------------------ projectiles
+// ------------------------------------------------------------------ toothpick swings
 
-void ACramwichCombat::FireToothpick(const FVector& From, const FVector& Dir, float Damage, int32 Pierce, float Speed)
+namespace
 {
-	FCwProjectile P;
-	P.Kind = EProjKind::Toothpick;
-	P.Pos = P.Origin = From;
-	P.Vel = Dir.GetSafeNormal() * Speed;
-	P.Damage = Damage;
-	P.Pierce = Pierce;
-	P.Life = 1.3f;
-	P.Radius = 45.f;
-	P.Source = EDamageSource::Toothpick;
-	Projectiles.Add(P);
+	// where the blade is along its arc: out of the wind-up fast, easing into the follow-through
+	float SwingEase(float T)
+	{
+		T = FMath::Clamp(T, 0.f, 1.f);
+		return 1.f - FMath::Square(1.f - T);
+	}
+	const float SwingFade = 0.2f; // the crescent lingers this long after the blade stops, thinning out
 }
+
+void ACramwichCombat::Slash(float Yaw, float Arc, float Reach, float Damage, float Sign, float Delay)
+{
+	FCwSwing S;
+	S.Yaw = Yaw;
+	S.Arc = FMath::Min(Arc, 360.f);
+	S.Reach = Reach;
+	S.Damage = Damage;
+	S.Sign = Sign >= 0.f ? 1.f : -1.f;
+	S.Delay = Delay;
+	S.Dur = S.Arc >= 359.f ? 0.28f : 0.16f;
+	Swings.Add(S);
+}
+
+void ACramwichCombat::TickSwings(float Dt)
+{
+	ACramwichCharacter* P = Player();
+	if (!P || P->IsDead())
+	{
+		Swings.Reset();
+		return;
+	}
+	const FVector C = P->GetActorLocation();
+	TArray<ACramwichEnemy*> Near;
+	for (int32 i = Swings.Num() - 1; i >= 0; --i)
+	{
+		FCwSwing& S = Swings[i];
+		if (S.Delay > 0.f)
+		{
+			S.Delay -= Dt;
+			if (S.Delay > 0.f)
+			{
+				continue;
+			}
+		}
+		if (!S.bStarted)
+		{
+			S.bStarted = true;
+			if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
+			{
+				GI->PlaySfx(TEXT("SFX_Slash"), 0.55f, 0.1f, 0.02f);
+			}
+		}
+		const bool bCutting = S.Age < S.Dur;
+		S.Age += Dt;
+		if (S.Age >= S.Dur + SwingFade)
+		{
+			Swings.RemoveAt(i);
+			continue;
+		}
+		if (!bCutting)
+		{
+			continue;
+		}
+		// everything the blade has swept past so far, within reach and roughly level with Toast
+		const float Start = S.Yaw - S.Sign * S.Arc * 0.5f;
+		const float Swept = S.Arc * SwingEase(S.Age / S.Dur);
+		QueryEnemies(C, S.Reach + 120.f, Near);
+		for (ACramwichEnemy* E : Near)
+		{
+			if (S.Hit.Contains(E))
+			{
+				continue;
+			}
+			const FVector Rel = E->GetActorLocation() - C;
+			const float Dist = Rel.Size2D();
+			if (Dist - E->GetRadius() > S.Reach || FMath::Abs(E->GetCenter().Z - C.Z) > 110.f + E->GetHeight() * 0.5f)
+			{
+				continue;
+			}
+			const float EYaw = FMath::RadiansToDegrees(FMath::Atan2(Rel.Y, Rel.X));
+			const float Along = FMath::Fmod(S.Sign * (EYaw - Start) + 720.f, 360.f);
+			const float Give = FMath::RadiansToDegrees(E->GetRadius() / FMath::Max(Dist, 1.f)); // wide enemies poke into the arc
+			const bool bCut = Along <= Swept + Give || (S.Arc < 359.f && Along >= 360.f - Give) || Dist < E->GetRadius() + 60.f;
+			if (!bCut)
+			{
+				continue;
+			}
+			S.Hit.Add(E);
+			Burst(E->GetCenter(), FLinearColor(1.f, 0.9f, 0.65f), 4, 320.f, 0.55f, true, 0.5f);
+			if (!S.bLanded)
+			{
+				S.bLanded = true;
+				P->AddShake(2.f);
+			}
+			DamageEnemy(E, S.Damage, EDamageSource::Toothpick, Rel.GetSafeNormal2D(), 330.f);
+		}
+	}
+}
+
+// ------------------------------------------------------------------ projectiles
 
 void ACramwichCombat::FirePickle(const FVector& From, const FVector& Dir, float Damage, float Range, float Speed)
 {
@@ -713,6 +801,7 @@ void ACramwichCombat::TickPickups(float Dt)
 
 void ACramwichCombat::ClearAll()
 {
+	Swings.Reset();
 	Projectiles.Reset();
 	Particles.Reset();
 	Rings.Reset();
@@ -733,6 +822,18 @@ void ACramwichCombat::Tick(float Dt)
 		UMaterialInterface* Pixel = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Cramwich/Materials/M_Pixel.M_Pixel"));
 		IsmToothpick = MakeISM(TEXT("Toothpicks"), PropMesh(TEXT("SM_Toothpick")), nullptr, true);
 		IsmEnemyPick = MakeISM(TEXT("EnemyPicks"), PropMesh(TEXT("SM_Toothpick")), nullptr, true, 4);
+		IsmSlash = MakeISM(TEXT("Slashes"), PropMesh(TEXT("SM_Cube")), Pixel, false);
+		if (IsmSlash)
+		{
+			// lit like everything else, but bright enough to read as a flash of light
+			for (int32 m = 0; m < IsmSlash->GetNumMaterials(); ++m)
+			{
+				if (UMaterialInstanceDynamic* MID = IsmSlash->CreateDynamicMaterialInstance(m))
+				{
+					MID->SetScalarParameterValue(TEXT("Emissive"), 0.7f);
+				}
+			}
+		}
 		if (IsmEnemyPick)
 		{
 			for (int32 m = 0; m < IsmEnemyPick->GetNumMaterials(); ++m)
@@ -761,6 +862,7 @@ void ACramwichCombat::Tick(float Dt)
 	ACramwichGameMode* GM = GetWorld()->GetAuthGameMode<ACramwichGameMode>();
 	if (GM && GM->IsPlaying())
 	{
+		TickSwings(Dt);
 		TickProjectiles(Dt);
 		TickPuddles(Dt);
 		TickPickups(Dt);
@@ -796,7 +898,58 @@ void ACramwichCombat::Render()
 			break;
 		}
 	}
+	// toothpick swings: the blade, scaled up to its reach, sweeping round Toast (the mesh points along +X, frill at the back)
+	const ACramwichCharacter* Pl = Player();
+	const FVector SwingC = Pl ? Pl->GetActorLocation() + FVector(0, 0, -8.f) : FVector::ZeroVector;
+	for (const FCwSwing& S : Swings)
+	{
+		if (Pl && S.bStarted && S.Age < S.Dur)
+		{
+			const FRotator R(0.f, S.Yaw - S.Sign * S.Arc * 0.5f + S.Sign * S.Arc * SwingEase(S.Age / S.Dur), 0.f);
+			A.Add(FTransform(R, SwingC + R.Vector() * S.Reach * 0.52f, FVector(S.Reach * 0.98f / 56.f, 3.2f, 3.2f)));
+		}
+	}
 	Sync(IsmToothpick, A);
+
+	// the swing's crescent: solid, bright segments trailing the blade, round on the outside and thinning towards
+	// the tail, then thinning away (solid rather than additive, so it reads on the white frost; the cube is 10 cm, X radial)
+	{
+		TArray<FTransform> SX;
+		TArray<FLinearColor> SC;
+		for (const FCwSwing& S : Swings)
+		{
+			if (!Pl || !S.bStarted)
+			{
+				continue;
+			}
+			const float Fade = S.Age <= S.Dur ? 1.f : FMath::Max(0.f, 1.f - (S.Age - S.Dur) / SwingFade);
+			const float Start = S.Yaw - S.Sign * S.Arc * 0.5f;
+			const float Swept = S.Arc * SwingEase(S.Age / S.Dur);
+			const float Span = FMath::Min(Swept, S.Arc >= 359.f ? 220.f : 140.f);
+			const int32 N = FMath::Max(1, FMath::CeilToInt(Span / 5.f));
+			const float Step = FMath::DegreesToRadians(Span / N);
+			for (int32 k = 0; k < N; ++k)
+			{
+				const float U = (k + 0.5f) / N; // 0 at the blade, 1 at the tail
+				const float Thick = S.Reach * 0.26f * FMath::Sqrt(1.f - U) * Fade;
+				if (Thick < 2.f)
+				{
+					continue;
+				}
+				const FRotator R(0.f, Start + S.Sign * (Swept - Span * U), 0.f);
+				const FVector Out = R.Vector();
+				const float RMid = S.Reach * 0.96f - Thick * 0.5f;
+				SX.Add(FTransform(R, SwingC + Out * RMid, FVector(Thick * 0.1f, Step * RMid * 0.13f, 1.f)));
+				SC.Add(FLinearColor(1.f, 0.55f, 0.08f, 1.f));
+				// a pale cutting edge on the outside
+				const float Edge = FMath::Min(Thick, S.Reach * 0.05f);
+				SX.Add(FTransform(R, SwingC + Out * (S.Reach * 0.96f - Edge * 0.5f) + FVector(0, 0, 2.f),
+					FVector(Edge * 0.1f, Step * S.Reach * 0.96f * 0.13f, 1.3f)));
+				SC.Add(FLinearColor(1.f, 0.9f, 0.55f, 1.f));
+			}
+		}
+		Sync(IsmSlash, SX, &SC);
+	}
 	Sync(IsmEnemyPick, B);
 	Sync(IsmChip, C);
 	Sync(IsmTomato, D);

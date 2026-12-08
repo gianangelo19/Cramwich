@@ -131,6 +131,8 @@ write("SFX_Slam", mix(sfx(0.35, 110, 40, "sin", curve=0.4), sfx(0.3, 0, noise=1.
 write("SFX_Splat", lowpass(sfx(0.25, 0, noise=1.0, noise_f=7000, seed=8), 0.25), 0.7)
 write("SFX_Boomerang", sfx(0.25, 500, 900, "tri", vib=0.25, vib_rate=25), 0.4)
 write("SFX_Dash", mix(sfx(0.22, 0, noise=1.0, noise_f=10000, seed=4), sfx(0.22, 900, 300, "sq", 0.125)), 0.45)
+write("SFX_Slash", mix(sfx(0.12, 0, noise=1.0, noise_f=11000, attack=0.02, seed=6),
+                      sfx(0.08, 2400, 700, "sq", 0.125, curve=0.6)), 0.4)
 write("SFX_Buy", mix(sfx(0.08, note(88), kind="sq"), sfx(0.35, note(93), kind="sq"), offsets=[0, 0.08]), 0.45)
 write("SFX_GameOver", sfx(1.6, note(67), kind="tri", arp=[1, 0.89, 0.84, 0.75, 0.66, 0.63, 0.56, 0.5],
                           arp_rate=0.2, decay=1.7), 0.6)
