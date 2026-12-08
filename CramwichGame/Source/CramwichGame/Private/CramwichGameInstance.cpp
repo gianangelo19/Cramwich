@@ -17,8 +17,9 @@ void UCramwichGameInstance::Init()
 	{
 		Save = Cast<UCramwichSave>(UGameplayStatics::CreateSaveGameObject(UCramwichSave::StaticClass()));
 	}
-	const FString FontFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Cramwich/Fonts/CrumbPixel.ttf"));
-	CompositeFont = MakeShared<FStandaloneCompositeFont>(FName("CrumbPixel"), FontFile, EFontHinting::None, EFontLoadingPolicy::LazyLoad);
+	const FString FontDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Cramwich/Fonts"));
+	CompositeFont = MakeShared<FStandaloneCompositeFont>(FName("CrumbPixel"), FontDir / TEXT("CrumbPixel.ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad);
+	TextCompositeFont = MakeShared<FStandaloneCompositeFont>(FName("CrumbPixelText"), FontDir / TEXT("CrumbPixelText.ttf"), EFontHinting::None, EFontLoadingPolicy::LazyLoad);
 }
 
 UCramwichGameInstance* UCramwichGameInstance::Get(const UObject* WorldContext)
@@ -72,9 +73,9 @@ void UCramwichGameInstance::SaveSettings()
 	}
 }
 
-FSlateFontInfo UCramwichGameInstance::Font(float Size, int32 Outline) const
+FSlateFontInfo UCramwichGameInstance::Font(float Size, int32 Outline, bool bText) const
 {
-	FSlateFontInfo Info(CompositeFont, Size);
+	FSlateFontInfo Info(bText && TextCompositeFont.IsValid() ? TextCompositeFont : CompositeFont, Size);
 	if (Outline > 0)
 	{
 		Info.OutlineSettings.OutlineSize = Outline;

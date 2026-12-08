@@ -1,6 +1,6 @@
 # Cramwich: playable prototype (UE 5.8)
 
-A third-person sandwich survivor in the spirit of Megabonk. You play Toast in the bottom of a fridge. Fridge food swarms you, your toothpick throws itself, and every filling you pick becomes a weapon and a new layer on your sandwich. No AI or learning features yet: the upgrades are hand-made.
+A third-person sandwich survivor in the spirit of Megabonk. You play Toast in the bottom of a fridge. Fridge food swarms you, your toothpick slashes whatever gets close, and every filling you pick becomes a weapon and a new layer on your sandwich. No AI or learning features yet: the upgrades are hand-made.
 
 ## Play
 
@@ -25,7 +25,7 @@ Add `-fullscreen` for full screen. It needs Unreal Engine 5.8 in `/Users/Shared/
 
 ## What's in the run
 
-- **Weapons and fillings.** The toothpick is always on. There are six fillings, each with 5 levels, and you can carry up to 4 per sandwich:
+- **Weapons and fillings.** The toothpick is always on. It is a melee weapon: Toast swings it at whatever comes within about 2.3 m. Levels add a back-swing, then more reach and damage, then a third swing, and at level 5 every swing spins all the way round. Milk adds a swing too, and Mustard adds reach. There are six fillings, each with 5 levels, and you can carry up to 4 per sandwich:
 
   | Filling | What it does |
   |---|---|
@@ -37,13 +37,14 @@ Add `-fullscreen` for full screen. It needs Unreal Engine 5.8 in `/Users/Shared/
   | Butter | Your slide deals damage, and you run faster |
 
   Each filling level stacks another mesh between the slices. The stack is built at runtime from the `stack_base` bone and each filling's `Top` socket.
-- **Condiments.** 14 passive stat cards: damage, attack speed, area, speed, HP, regen, armor, XP, crit, pickup range, extra jumps, luck, extra projectiles and projectile speed. Every card has one of five rarities, from Common to Legendary.
+- **Condiments.** 14 passive stat cards: damage, attack speed, area, speed, HP, regen, armor, XP, crit, pickup range, extra jumps, luck, extra projectiles and projectile speed. Every card has one of five rarities, from Common to Legendary. A level-up card is Common about 80% of the time, Uncommon 15%, Rare 4%, Epic 0.9% and Legendary 0.1%. Lucky Caps and a long run raise those odds, by up to 1.75x at 15 minutes.
 - **Enemies.** Gherkins, Pickles, Soda Cans, and Burnt Toast that throws toothpicks from range. Elites spawn about every 45 s. A "Pickle Party" swarm comes every 75 s. **The Club** boss arrives at 3:00, 6:00 and so on, and alternates between charges and toothpick rings.
 - **The fridge.**
-  - 4 lunchboxes on the shelves. Each opens Rare-or-better cards and refills after 100 s.
-  - 3 jello pads that launch you up to the lunchboxes.
-  - Slippery milk, yolk and fizz puddles, and a slow jam puddle.
-  - The **Deli Counter**, which sells healing, damage, a bigger tip jar, a magnet, rerolls and mystery lunchboxes for bottle-cap tips.
+  - A 120 m x 92 m floor with a glacier, a bluff, snowbanks, frost hills and climbable landmarks (cake, lasagna, tupperware, mushrooms).
+  - No lunchboxes when a run starts. One turns up halfway through each 3-minute stage (1:30, 4:30, 7:30 and so on) at a random flat spot, sometimes up on one of the climbs, with a gold beacon over it. Opening one offers three cards; one is always Rare or better, and the other two roll slightly better odds than a level-up. Only one is out at a time: if you haven't opened the last one, no new one comes.
+  - 5 jello pads that launch you up onto the climbs.
+  - Slippery milk, yolk, fizz and juice puddles, a slippery glacier top, and a slow jam puddle.
+  - The **Deli Counter**, which sells healing, damage, a bigger tip jar, a magnet, rerolls and mystery lunchboxes (three cards, one Rare or better) for bottle-cap tips.
 - **Screens.** Title, how to play, settings, the run HUD, level-up cards, the shop, pause (with damage per weapon), and game over (with your sandwich recipe). The HUD shows a minimap, a boss bar, damage numbers, and markers for lunchboxes and the boss.
 - **Saves.** Best runs and settings are kept between sessions.
 - **Retro filter.** A post-process material, `M_PP_Retro`:
@@ -60,7 +61,9 @@ Add `-fullscreen` for full screen. It needs Unreal Engine 5.8 in `/Users/Shared/
 |---|---|
 | Code | `"/Users/Shared/Epic Games/UE_5.8/Engine/Build/BatchFiles/Mac/Build.sh" CramwichGameEditor Mac Development -Project="$PWD/CramwichGame.uproject"` |
 | Content from the Blender exports | `sh Tools/build_content.sh` (one stage: `CRAMWICH_STAGES=level sh Tools/build_content.sh`) |
+| Pixel fonts | `python3 Tools/make_pixel_font.py SourceArt/Fonts/CrumbPixel.ttf` (display face: titles, headings, buttons) and `python3 Tools/make_pixel_font.py --text SourceArt/Fonts/CrumbPixelText.ttf` (text face: descriptions). Copy both to `Content/Cramwich/Fonts/` |
 | Self-test | Launch with `-cramwichtest`. It plays itself for about 40 s, saves screenshots to `Saved/Screenshots/Cramwich/`, logs FPS and quits |
+| Map tour | Launch with `-cramwichtour`. It stops at 12 landmarks with no enemies, saves a `tour_*` screenshot at each and quits |
 
 The Blender side lives in `../assets` (characters, fillings, props, icons and the fridge level). It exports FBX and PNG files to `SourceArt/`, and `Tools/ue_import.py` imports them headlessly.
 
@@ -68,10 +71,10 @@ The Blender side lives in `../assets` (characters, fillings, props, icons and th
 
 | File | Role |
 |---|---|
-| `CramwichGameMode` | Run flow, spawning and waves, bosses, cards, shop, jello pads, zones, music, the retro filter, and the `-cramwichtest` autopilot |
-| `CramwichCharacter` | Toast: movement, slide, glide, the six weapons, and the runtime filling stack |
+| `CramwichGameMode` | Run flow, spawning and waves, bosses, cards, shop, jello pads, zones, music, the retro filter, the `-cramwichtest` autopilot and the `-cramwichtour` map tour |
+| `CramwichCharacter` | Toast: movement, slide, glide, the toothpick slash and the six filling weapons, and the runtime filling stack |
 | `CramwichEnemy` | Lightweight enemies with their own movement, so a couple hundred can run at once |
-| `CramwichCombat` | Every projectile, pickup, particle, puddle and damage number, drawn with instanced meshes |
+| `CramwichCombat` | Every toothpick swing, projectile, pickup, particle, puddle and damage number, drawn with instanced meshes |
 | `CramwichAnimInstance` | Native animation (no AnimBP), which raises the lid and face bones by the stack height |
 | `CramwichLunchbox` | The chest actor |
 | `SCramwichScreen` | The whole interface, painted by one Slate widget |

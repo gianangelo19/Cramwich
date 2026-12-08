@@ -20,6 +20,7 @@ public:
 	bool HandleMenuKey(const FKey& Key);
 	void SetInteractive(bool bInteractive);
 	void OnStateChanged();
+	void ShowPanelForTest(int32 Panel);
 
 private:
 	TSharedPtr<SCramwichScreen> Screen;

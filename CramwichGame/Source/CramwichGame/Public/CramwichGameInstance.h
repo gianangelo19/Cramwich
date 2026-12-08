@@ -46,12 +46,13 @@ public:
 	void SaveSettings();
 	UCramwichSave* GetSave() const { return Save; }
 
-	/** Shared Slate font (Crumb Pixel), sized in Slate units. */
-	struct FSlateFontInfo Font(float Size, int32 Outline = 0) const;
+	/** Shared Slate fonts, sized in Slate units: Crumb Pixel (display) or, with bText, Crumb Pixel Text (descriptions). */
+	struct FSlateFontInfo Font(float Size, int32 Outline = 0, bool bText = false) const;
 
 private:
 	UPROPERTY() TMap<FString, TObjectPtr<UObject>> Cache;
 	UPROPERTY() TObjectPtr<UCramwichSave> Save;
 	TMap<FString, double> LastPlayed;
 	TSharedPtr<struct FCompositeFont> CompositeFont;
+	TSharedPtr<struct FCompositeFont> TextCompositeFont;
 };

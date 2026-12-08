@@ -6,7 +6,10 @@ Run:  blender -b --factory-startup --python assets/props/_build/icons.py -- <out
                             for upgrade cards and the HUD: every filling, the toothpick, condiments
                             (props borrowed from the fridge level), pickups and character portraits
   T_Logo.png                the CRAMWICH title, extruded in 3D from the Crumb Pixel font
-  T_Minimap.png             orthographic top-down render of the fridge floor (72 m x 56 m, ceiling hidden)
+  T_Minimap.png             orthographic top-down render of the fridge floor (5 px per metre, ceiling hidden;
+                            the floor size comes from assets/levels/fridge/stats.json)
+
+Add --minimap-only after the arguments to render just the minimap (after the level changes).
 """
 import bpy
 import math
@@ -291,7 +294,10 @@ def render_minimap():
     for o in [o for o in sc.objects if o.type in ('CAMERA', 'LIGHT')]:
         bpy.data.objects.remove(o)
     sc.render.engine = 'BLENDER_EEVEE'
-    sc.render.resolution_x, sc.render.resolution_y = 576, 448
+    import json
+    with open(os.path.join(os.path.dirname(LEVEL), "stats.json")) as f:
+        fw, fd, fh = json.load(f)["size_m"]
+    sc.render.resolution_x, sc.render.resolution_y = int(round(fw * 5)), int(round(fd * 5))
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = False
     sc.render.filter_size = 0.01
@@ -308,9 +314,9 @@ def render_minimap():
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
     sc.collection.objects.link(cam)
     cam.data.type = 'ORTHO'
-    cam.data.ortho_scale = 72.0
+    cam.data.ortho_scale = max(fw, fd)
     cam.data.clip_end = 200
-    cam.location = (0, 0, 19.5)
+    cam.location = (0, 0, fh - 2.5)
     cam.rotation_euler = (0, 0, 0)
     sc.camera = cam
     sc.render.filepath = os.path.join(OUT, "T_Minimap.png")
@@ -318,8 +324,9 @@ def render_minimap():
     print("MINIMAP")
 
 
-if "--logo-only" not in sys.argv:
-    render_icons()
-if FONT:
-    render_logo()
+if "--minimap-only" not in sys.argv:
+    if "--logo-only" not in sys.argv:
+        render_icons()
+    if FONT:
+        render_logo()
 render_minimap()

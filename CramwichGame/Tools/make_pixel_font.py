@@ -1,9 +1,15 @@
-"""Build "Crumb Pixel", Cramwich's chunky pixel font, as a TrueType file with no dependencies.
+"""Build Cramwich's two pixel fonts as TrueType files with no dependencies.
 
-    python3 Tools/make_pixel_font.py SourceArt/Fonts/CrumbPixel.ttf
+    python3 Tools/make_pixel_font.py SourceArt/Fonts/CrumbPixel.ttf            # display face
+    python3 Tools/make_pixel_font.py --text SourceArt/Fonts/CrumbPixelText.ttf # text face
 
-Glyphs are drawn below as 5x7 bitmaps and emboldened (each pixel also fills the one to its right),
-so strokes are two pixels wide like an arcade score font. Lowercase letters reuse the capitals.
+"Crumb Pixel" (display: titles, headings, buttons, names, numbers): glyphs are drawn below as 5x7
+bitmaps and emboldened (each pixel also fills the one to its right), so strokes are two pixels wide
+like an arcade score font. Lowercase letters reuse the capitals.
+
+"Crumb Pixel Text" (descriptions, rules, hints): the same capitals at one-pixel strokes, real
+lowercase letters with descenders, and proportional widths, so running text reads as sentences.
+
 One font pixel is 128 units and the em is 8 pixels, so Slate sizes 12/18/24/36 land on whole pixels.
 """
 import struct
@@ -95,6 +101,42 @@ glyph("•", "..... ..... .###. .###. .###. ..... .....")   # bullet
 glyph("★", "..#.. ..#.. ##### .###. .#.#. #...# .....")   # star
 glyph("·", "..... ..... ..... .##.. .##.. ..... .....")
 
+
+# ---- lowercase for the text face: rows 0-6 sit on the baseline, rows 7-8 are descenders
+LOWER = {}
+
+
+def lower(ch, rows):
+    LOWER[ch] = [r.ljust(5, ".") for r in rows.strip().split()]
+
+
+lower("a", "..... ..... .###. ....# .#### #...# .####")
+lower("b", "#.... #.... ####. #...# #...# #...# ####.")
+lower("c", "..... ..... .#### #.... #.... #.... .####")
+lower("d", "....# ....# .#### #...# #...# #...# .####")
+lower("e", "..... ..... .###. #...# ##### #.... .####")
+lower("f", "..##. .#... .#... ###.. .#... .#... .#...")
+lower("g", "..... ..... .#### #...# #...# #...# .#### ....# .###.")
+lower("h", "#.... #.... ####. #...# #...# #...# #...#")
+lower("i", ".#... ..... ##... .#... .#... .#... .##..")
+lower("j", "...#. ..... ..##. ...#. ...#. ...#. ...#. #..#. .##..")
+lower("k", "#.... #.... #..#. #.#.. ##... #.#.. #..#.")
+lower("l", "##... .#... .#... .#... .#... .#... ..##.")
+lower("m", "..... ..... ####. #.#.# #.#.# #.#.# #.#.#")
+lower("n", "..... ..... ####. #...# #...# #...# #...#")
+lower("o", "..... ..... .###. #...# #...# #...# .###.")
+lower("p", "..... ..... ####. #...# #...# #...# ####. #.... #....")
+lower("q", "..... ..... .#### #...# #...# #...# .#### ....# ....#")
+lower("r", "..... ..... #.##. ##..# #.... #.... #....")
+lower("s", "..... ..... .#### #.... .###. ....# ####.")
+lower("t", ".#... .#... ####. .#... .#... .#... ..###")
+lower("u", "..... ..... #...# #...# #...# #...# .####")
+lower("v", "..... ..... #...# #...# #...# .#.#. ..#..")
+lower("w", "..... ..... #...# #...# #.#.# #.#.# .#.#.")
+lower("x", "..... ..... #...# .#.#. ..#.. .#.#. #...#")
+lower("y", "..... ..... #...# #...# #...# #...# .#### ....# .###.")
+lower("z", "..... ..... ##### ...#. ..#.. .#... #####")
+
 PX = 128          # units per font pixel
 EM = 8 * PX       # 1024
 ASC, DESC = EM, -2 * PX
@@ -107,6 +149,10 @@ BOLD_OVERRIDE = {
     "W": "##...## ##...## ##...## ##.#.## ##.#.## ###.### ##...##",
     "N": "##..## ###.## ###.## ##.### ##.### ##..## ##..##",
 }
+
+
+def thin(rows):
+    return [[c == "#" for c in r] for r in rows]
 
 
 def bold(rows, ch=None):
@@ -144,28 +190,31 @@ def contours_for(bits, xshift):
     out = []
     for c0, c1, r0, r1 in rects:
         x0, x1 = (c0 - xshift) * PX, (c1 - xshift) * PX
-        y1, y0 = (7 - r0) * PX, (7 - r1) * PX
+        y1, y0 = (7 - r0) * PX, (7 - r1) * PX      # rows 7-8 fall below the baseline
         out.append([(x0, y0), (x0, y1), (x1, y1), (x1, y0)])   # clockwise, y up
     return out
 
 
-def build_glyphs():
+def build_glyphs(text_face=False):
     glyphs = [(".notdef", [[(0, 0), (0, 7 * PX), (5 * PX, 7 * PX), (5 * PX, 0)],
                            [(PX, PX), (4 * PX, PX), (4 * PX, 6 * PX), (PX, 6 * PX)]], 6 * PX),
-              ("space", [], 4 * PX)]
+              ("space", [], (3 if text_face else 4) * PX)]
     cmap = {32: 1, 0xA0: 1}
-    for ch in sorted(G, key=ord):
-        bits = bold(G[ch], ch)
+    source = dict(G)
+    if text_face:
+        source.update(LOWER)
+    for ch in sorted(source, key=ord):
+        bits = thin(source[ch]) if text_face else bold(source[ch], ch)
         ncol = len(bits[0])
         cols = [i for i in range(ncol) if any(row[i] for row in bits)]
-        if ch in DIGITS or ch.isalpha():
-            xmin, width = 0, ncol
+        if ch in DIGITS or (ch.isalpha() and not text_face):
+            xmin, width = 0, ncol          # tabular digits; the display face is monospaced
         else:
-            xmin, width = min(cols), max(cols) - min(cols) + 1
+            xmin, width = min(cols), max(cols) - min(cols) + 1   # proportional
         gid = len(glyphs)
         glyphs.append((ch, contours_for(bits, xmin), (width + 1) * PX))
         cmap[ord(ch)] = gid
-        if ch.isalpha():
+        if ch.isalpha() and not text_face:
             cmap[ord(ch.lower())] = gid
     return glyphs, cmap
 
@@ -230,8 +279,8 @@ def checksum(b):
     return sum(struct.unpack(">%dI" % (len(b) // 4), b)) & 0xFFFFFFFF
 
 
-def build(path):
-    glyphs, cmap = build_glyphs()
+def build(path, text_face=False):
+    glyphs, cmap = build_glyphs(text_face)
     glyf, loca, bboxes = b"", [], []
     for _, contours, _ in glyphs:
         loca.append(len(glyf))
@@ -255,7 +304,7 @@ def build(path):
                              len(glyphs))
     t[b"maxp"] = struct.pack(">IHHHHHHHHHHHHHH", 0x00010000, len(glyphs), npts, ncont, 0, 0, 2, 0, 0, 0, 0, 0,
                              0, 0, 0)
-    os2 = struct.pack(">HhHHH", 3, int(sum(advs) / len(advs)), 700, 5, 0)
+    os2 = struct.pack(">HhHHH", 3, int(sum(advs) / len(advs)), 400 if text_face else 700, 5, 0)
     os2 += struct.pack(">hhhhhhhh", 650, 700, 0, 140, 650, 700, 0, 480)
     os2 += struct.pack(">hh", PX, 3 * PX) + struct.pack(">h", 0) + bytes(10)
     os2 += struct.pack(">IIII", 1, 0, 0, 0) + b"CRMW"
@@ -268,7 +317,7 @@ def build(path):
     t[b"cmap"] = cmap_table(cmap)
     t[b"loca"] = b"".join(struct.pack(">I", o) for o in loca)
     t[b"glyf"] = glyf
-    t[b"name"] = name_table("Crumb Pixel", "Regular")
+    t[b"name"] = name_table("Crumb Pixel Text" if text_face else "Crumb Pixel", "Regular")
     t[b"post"] = struct.pack(">IIhhIIIII", 0x00030000, 0, -PX, PX, 0, 0, 0, 0, 0)
 
     tags = sorted(t)
@@ -292,6 +341,8 @@ def build(path):
 
 if __name__ == "__main__":
     import os
-    out = sys.argv[1] if len(sys.argv) > 1 else "CrumbPixel.ttf"
+    args = [a for a in sys.argv[1:] if a != "--text"]
+    text = "--text" in sys.argv[1:]
+    out = args[0] if args else ("CrumbPixelText.ttf" if text else "CrumbPixel.ttf")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    build(out)
+    build(out, text)

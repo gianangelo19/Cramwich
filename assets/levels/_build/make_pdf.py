@@ -155,14 +155,15 @@ y = text_block(40, 450, 360, (
     "The whole level is the bottom shelf of a fridge, seen from the height of a slice of bread. "
     "Toast is 0.85 m tall in the game, so everything else is giant: eggs come up to its chin, broccoli is a tree "
     "and the crisper drawer is a two-storey building.\n"
-    "The middle stays open for dodging swarms, like a Megabonk map. The edges are where the climbing is: "
-    "every tall thing you can stand on has a lunchbox (the chest) or a better view, and a slow, risky way up.\n"
-    "Frost drifts bank up against the walls like snow, so the arena has a natural soft edge instead of a flat floor "
-    "running into a wall."), 11, 15.5)
+    "This is the bigger fridge: 2.7 times the floor of the first version, with a glacier, a broccoli bluff, "
+    "snowbanks and frost hills for elevation, and six new landmarks to climb. The plaza in the middle stays open "
+    "for dodging swarms, like a Megabonk map; the climbing is around it, and every tall thing you can stand on "
+    "has a lunchbox or a better view."), 11, 15.5)
 y -= 6
-facts = [("Floor", "72 m x 56 m, glass shelf 22 m overhead"), ("Style", "Low-poly, flat-shaded, 16-128 px textures, nearest filtering"),
-         ("Lunchboxes", "4, each on a different climb"), ("Bounce pads", "3 jello moulds"),
-         ("Enemy spawns", "Pickle jar, soda six-pack, 4 corners"), ("Hazards", "Sticky jam, slippery milk / yolk / fizz"),
+facts = [("Floor", "120 m x 92 m (was 72 x 56), glass shelf 26 m up"), ("Style", "Low-poly, flat-shaded, 16-128 px textures, nearest filtering"),
+         ("Elevation", "Glacier 2.8 m, bluff 2.2 m, 5 snowbanks, 14 hills"),
+         ("Lunchboxes", "6, each on a different climb"), ("Bounce pads", "5 jello moulds"),
+         ("Enemy spawns", "Pickle jar, soda six-pack, 10 wave points"), ("Hazards", "Sticky jam; slippery milk, yolk, fizz, juice, ice"),
          ("Budget", f"{stats['triangles']:,} triangles across {stats['objects']} meshes")]
 for k, v in facts:
     c.setFont(BOLD, 9.5)
@@ -182,8 +183,9 @@ footer()
 
 # --------------------------------------------------------------------------- 3. the map
 
-MAP_W, MAP_H = 1560, 1200
-SPAN_X = 80.0
+_proj = json.load(open(os.path.join(PRE, "shots.json")))["map_projection"]
+MAP_W, MAP_H = _proj["res"]
+SPAN_X = float(_proj["ortho_scale_m"])
 SPAN_Y = SPAN_X * MAP_H / MAP_W
 
 
@@ -192,18 +194,76 @@ def map_xy(x, y, ox, oy, w):
     return ox + (x / SPAN_X + 0.5) * w, oy + (y / SPAN_Y + 0.5) * h
 
 
+# --------------------------------------------------------------------------- 3. bigger: before / after
+
+new_page()
+heading(40, 500, "The fridge got bigger", 24)
+c.setFont(BODY, 10)
+c.setFillColor(MUTED)
+c.drawString(40, 482, "Both maps at the same scale. The first version was 72 m x 56 m; the new floor is 120 m x 92 m, 2.7 times the area.")
+OLD_SPAN = 80.0                                   # the first top-down render covered 80 m across
+nw = 520
+nh = nw * MAP_H / MAP_W
+ow = nw * OLD_SPAN / SPAN_X
+old_path = os.path.join(PRE, "before_72x56_topdown.png")
+if os.path.exists(old_path):
+    oim = Image.open(old_path).convert("RGB")
+    oh = ow * oim.height / oim.width
+    oim.save(os.path.join(TMP, "before.jpg"), quality=88)
+    ox, oy = 40, 450 - oh
+    c.saveState()
+    p = c.beginPath()
+    p.roundRect(ox, oy, ow, oh, 8)
+    c.clipPath(p, stroke=0, fill=0)
+    c.drawImage(os.path.join(TMP, "before.jpg"), ox, oy, ow, oh)
+    c.restoreState()
+    pill(ox, oy + oh + 8, "BEFORE  72 x 56 m", MUTED)
+    y = oy - 26
+else:
+    y = 430
+nx0, ny0 = PW - 40 - nw, 450 - nh
+path_new, _ = jpg("01_map_topdown", MAP_W)
+c.saveState()
+p = c.beginPath()
+p.roundRect(nx0, ny0, nw, nh, 10)
+c.clipPath(p, stroke=0, fill=0)
+c.drawImage(path_new, nx0, ny0, nw, nh)
+c.restoreState()
+pill(nx0, ny0 + nh + 8, "NOW  120 x 92 m", BLUE)
+c.setFont(BOLD, 9)
+c.setFillColor(BLUE)
+c.drawString(40, y, "WHAT'S NEW")
+y -= 16
+for line in ["The Glacier: a 2.8 m ice mesa", "Broccoli Bluff: a 2.2 m raised grove",
+             "Snowbanks and 14 frost hills", "Cake Hill, Lasagna Dish, Tupperware",
+             "Mushroom Steps, Fallen Juice Bottle", "2 more lunchboxes, 2 more jello pads",
+             "5 more enemy spawn points"]:
+    c.setFillColor(GOLD)
+    c.circle(44, y + 3, 2.6, stroke=0, fill=1)
+    c.setFont(BODY, 9.5)
+    c.setFillColor(INK)
+    c.drawString(54, y, line)
+    y -= 14.5
+footer()
+
 ZONES = [
     (1, "Spill Plaza", (6, -6), "Open floor, player start, slippery milk"),
-    (2, "Crisper Drawer", (-21, 19), "Glass-lid rooftop, cheese ramp, cracker stairs"),
-    (3, "Milk Carton Climb", (15.5, 14.5), "Butter > eggs > cheddar > carton"),
-    (4, "Jam Jar Tunnel", (-24, -12.5), "Run through a jar, sticky floor"),
-    (5, "Leftovers Corner", (22.5, -15.5), "Pizza-slice ramp onto takeout"),
-    (6, "Door Bin Balcony", (-7, -26), "Ledge with bottles and a lunchbox"),
-    (7, "Deli Counter", (1, 23), "The rat's shop: spend Tips here"),
-    (8, "Pickle Jar", (-31, -1.5), "Enemy spawner: pickle runners"),
-    (9, "Soda Six-Pack", (31, 4.2), "Enemy spawner: soda can brutes"),
-    (10, "Broccoli Grove", (-24, -22), "Tree cover in the frost drifts"),
-    (11, "Ice Field", (27, -22), "Ice-cube rocks and frozen peas"),
+    (2, "Crisper Drawer", (-45, 37), "Glass-lid rooftop, cheese ramp, cracker stairs"),
+    (3, "Milk Carton Climb", (18.5, 29.5), "Butter > eggs > cheddar > carton"),
+    (4, "Jam Jar Tunnel", (-37, -23.5), "Run through a jar, sticky floor"),
+    (5, "Leftovers Corner", (23.5, -29.5), "Pizza-slice ramp onto takeout"),
+    (6, "Door Bin Balcony", (-8, -44), "Ledge with bottles and a lunchbox"),
+    (7, "Deli Counter", (-10, 39), "The rat's shop: spend Tips here"),
+    (8, "Pickle Jar", (-55, 2), "Enemy spawner: pickle runners"),
+    (9, "Soda Six-Pack", (55, 6.2), "Enemy spawner: soda can brutes"),
+    (10, "Broccoli Bluff", (-53, -38), "Raised grove, ice cliffs, two ramps"),
+    (11, "The Glacier", (50, -31), "2.8 m ice mesa with a slippery top"),
+    (12, "Cake Hill", (44, 31), "Two tiers, wafer ramp, lunchbox on top"),
+    (13, "Lasagna Dish", (-14, 18), "Noodle ramp up to a 2.3 m plateau"),
+    (14, "Tupperware Terraces", (-36, -5), "Celery ramp, three lids up, lunchbox"),
+    (15, "Fallen Juice Bottle", (36, 1.5), "A 10 m wall and a slippery spill"),
+    (16, "Mushroom Steps", (-22, -34), "Five caps up to 3.3 m"),
+    (17, "Snowbanks", (0, -25), "Frost ridges with passes between"),
 ]
 
 new_page()
@@ -211,10 +271,10 @@ heading(40, 506, "Top-down map", 24)
 c.setFont(BODY, 10)
 c.setFillColor(MUTED)
 c.drawString(40, 489, "Looking straight down with the glass shelf removed. The fridge door is at the bottom, the back wall at the top.")
-mw = 590
+mw = 584
 mh = mw * MAP_H / MAP_W
-mx, my = 36, 28
-path, _ = jpg("01_map_topdown", 1560)
+mx, my = 36, 24
+path, _ = jpg("01_map_topdown", MAP_W)
 c.saveState()
 p = c.beginPath()
 p.roundRect(mx, my, mw, mh, 10)
@@ -225,7 +285,7 @@ for n, name, (x, y), _ in ZONES:
     px, py = map_xy(x, y, mx, my, mw)
     badge(px, py, n)
 # scale bar + labels
-x0, y0 = 668, 40
+x0, y0 = 668, 26
 x1 = x0 + 10 / SPAN_X * mw
 c.setStrokeColor(INK)
 c.setLineWidth(2.5)
@@ -234,21 +294,21 @@ c.line(x0, y0 - 3, x0, y0 + 3)
 c.line(x1, y0 - 3, x1, y0 + 3)
 c.setFont(BOLD, 8)
 c.setFillColor(INK)
-c.drawString(x1 + 6, y0 - 3, "10 m on the map  (Toast is 0.85 m)")
+c.drawString(x1 + 6, y0 - 3, "10 m  (Toast is 0.85 m)")
 c.setFont(BOLD, 8)
 c.setFillColor(MUTED)
 c.drawCentredString(mx + mw / 2, my + mh - 11, "BACK WALL")
 c.drawCentredString(mx + mw / 2, my + 5, "FRIDGE DOOR")
-ly = 462
+ly = 474
 for n, name, _, desc in ZONES:
-    badge(668, ly + 4, n, r=9, size=9)
-    c.setFont(BOLD, 11)
+    badge(668, ly + 3, n, r=8, size=8)
+    c.setFont(BOLD, 10)
     c.setFillColor(INK)
-    c.drawString(686, ly + 1, name)
-    c.setFont(BODY, 9)
+    c.drawString(684, ly + 1, name)
+    c.setFont(BODY, 8.3)
     c.setFillColor(MUTED)
-    c.drawString(686, ly - 11, desc)
-    ly -= 36
+    c.drawString(684, ly - 9, desc)
+    ly -= 24.5
 footer()
 
 # --------------------------------------------------------------------------- 4. gameplay layer
@@ -304,21 +364,32 @@ def arc(a, b, col, lift=7):
 
 
 ORANGE, PURPLE = HexColor("#f08a24"), HexColor("#9b51e0")
-route([(5.5, 7.0), (12, 10.5), (17.5, 16.2), (19.8, 20.3)], ORANGE)
-route([(-27, 3.0), (-27, 11.0), (-22, 18.5)], ORANGE)
-route([(-11, 3.6), (-11, 11.3), (-20, 18.8)], ORANGE)
-route([(17.4, -17.2), (23.6, -14.6)], ORANGE)
-route([(-17.8, -10.6), (-21.3, -11.5), (-24.6, -12.3)], ORANGE)
-arc((-17, 6), (-18, 15.5), PURPLE)
-arc((25, 12.5), (22, 20), PURPLE)
-arc((0, -19.5), (8, -26), PURPLE, 5)
+route([(8.5, 22.0), (15, 25.5), (20.5, 31.2), (22.8, 35.3)], ORANGE)
+route([(-51, 21.0), (-51, 29.0), (-46, 36.5)], ORANGE)
+route([(-35, 21.6), (-35, 29.3), (-44, 36.8)], ORANGE)
+route([(18.4, -31.2), (24.6, -28.6)], ORANGE)
+route([(-30.8, -21.6), (-34.3, -22.5), (-37.6, -23.3)], ORANGE)
+route([(33.9, 23.9), (40.3, 28.4), (39.8, 31.0), (43.2, 31.8)], ORANGE)
+route([(-20, -7.4), (-30, -7.4), (-34, -5.5), (-36.6, -4.7)], ORANGE)
+route([(-29, -31.5), (-27, -34.8), (-23.4, -36.6), (-19.6, -35.6), (-16.4, -32.2)], ORANGE)
+route([(-16, 4.5), (-15, 12.5)], ORANGE)
+route([(33.5, -31), (41.5, -31)], ORANGE)
+route([(49.5, -11.5), (49.8, -19.5)], ORANGE)
+route([(-38, -38), (-45.5, -38)], ORANGE)
+route([(-53, -24.5), (-53, -30)], ORANGE)
+arc((-41, 24), (-42, 33.5), PURPLE)
+arc((28, 27.5), (25, 35), PURPLE)
+arc((0, -37.5), (8, -44), PURPLE, 5)
+arc((-30, 4), (-35, -3), PURPLE)
+arc((51.5, 21), (45.5, 29.5), PURPLE)
 for m in markers.values():
     x, y = m["blender_m"][0], m["blender_m"][1]
     px, py = map_xy(x, y, mx, my, mw)
     n = m["name"]
     if n.startswith("ZONE_"):
         slow = "Slow" in n
-        r = {"ZONE_Slow_Jam": 4.0, "ZONE_Slip_Milk": 5.6, "ZONE_Slip_Yolk": 2.0, "ZONE_Slip_Fizz": 2.4}[n] / SPAN_X * mw
+        r = {"ZONE_Slow_Jam": 4.0, "ZONE_Slip_Milk": 5.6, "ZONE_Slip_Yolk": 2.0, "ZONE_Slip_Fizz": 2.4,
+             "ZONE_Slip_Juice": 2.8, "ZONE_Slip_Glacier": 8.0}[n] / SPAN_X * mw
         c.setStrokeColor(RED if slow else BLUE)
         c.setFillColor(Color(*(0.88, 0.27, 0.23) if slow else (0.25, 0.53, 0.82), alpha=0.18))
         c.setDash(3, 2)
@@ -365,9 +436,9 @@ for m in markers.values():
         c.rect(px - 5, py - 5, 10, 10, stroke=1, fill=1)
 
 legend = [
-    ("start", GREEN, "Player start (Toast)"), ("spawn", RED, "Enemy spawn point (7)"),
-    ("box", GOLD, "Lunchbox / chest (4)"), ("bounce", PURPLE, "Jello bounce pad + launch"),
-    ("route", ORANGE, "Climb route to a lunchbox"), ("slip", BLUE, "Slippery: milk, yolk, fizz"),
+    ("start", GREEN, "Player start (Toast)"), ("spawn", RED, "Enemy spawn point (12)"),
+    ("box", GOLD, "Lunchbox / chest (6)"), ("bounce", PURPLE, "Jello bounce pad + launch"),
+    ("route", ORANGE, "Ramp or climb route"), ("slip", BLUE, "Slippery: milk, yolk, fizz, juice, ice"),
     ("slow", RED, "Sticky jam: slows you down"), ("npc", INK, "Deli rat (shop NPC)"),
 ]
 ly = 448
@@ -433,15 +504,15 @@ ZONE_PAGES = [
       ("Hazard", "Sticky jam: slow zone"), ("Reward", "Lunchbox 04 inside")]),
     ("06_leftovers", 5, "Leftovers Corner", "A pizza slice is a ramp",
      "A takeout box with noodles flopping over the rim, and a pepperoni slice leaning on it. Walk up the slice to "
-     "the 3.8 m rim and look out over the ice field. Two giant chopsticks lie across the floor nearby as low walls.",
+     "the 3.8 m rim and look out over the glacier. Two giant chopsticks lie across the floor nearby as low walls.",
      [("Pizza ramp", "7.4 m, ~30 degrees"), ("Takeout box", "3.8 m tall, open top"),
-      ("Chopsticks", "9.5 m long, low cover"), ("View", "Over the ice field and the door bin")]),
+      ("Chopsticks", "9.5 m long, low cover"), ("View", "Over the glacier and the door bin")]),
     ("07_door_bin", 6, "Door Bin Balcony", "A ledge on the inside of the door",
-     "The door's bottom shelf hangs 4.4 m above the floor and runs 40 m along the front of the arena: ketchup, "
-     "mustard, juice and hot sauce bottles stand in it, and Lunchbox 03 waits at the right end. The orange jello pad "
+     "The door's bottom shelf hangs 4.4 m above the floor and runs 52 m along the front of the arena: ketchup, "
+     "mustard, juice and hot sauce bottles stand in it, and Lunchbox 03 waits right of the middle. The orange jello pad "
      "underneath is the only way in. The upper door bin is set dressing.",
-     [("Bin floor", "4.7 m up, 40 m long"), ("Way in", "Orange jello pad, ~6 m launch"),
-      ("Cover", "Five bottles, 3-7 m tall"), ("Reward", "Lunchbox 03")]),
+     [("Bin floor", "4.7 m up, 52 m long"), ("Way in", "Orange jello pad, ~6 m launch"),
+      ("Cover", "Seven bottles, 3-7 m tall"), ("Reward", "Lunchbox 03")]),
     ("08_deli", 7, "Deli Counter", "The rat's shop",
      "A cracker-box counter on a cutting board, with toothpick posts, a striped awning, a DELI sign and a paper "
      "chef's hat. The rat in the paper hat stands behind the counter (marker NPC_DeliRat). It sells rerolls and small "
@@ -458,17 +529,48 @@ ZONE_PAGES = [
      "slow Soda Can enemies step out of the empty slots. The fizz puddle is slippery.",
      [("Cans", "3.6 m tall each"), ("Spawn", "SPAWN_SodaPack"),
       ("Enemy", "Soda Can (2.0 m, slow brute)"), ("Hazard", "Fizz puddle: slippery")]),
-    ("11_grove", 10, "Broccoli Grove", "Trees in the snow",
-     "Broccoli florets stand 3-5 m tall in the frost drifts of the front-left corner, with grapes, a giant carrot "
-     "lying across the floor and the jam-jar lid rolled into the drift. Good cover to break line of sight, and a wave "
-     "spawns behind it.",
-     [("Broccoli", "10 trees, 3 shapes, 3-5.2 m"), ("Carrot log", "8 m long cover"),
-      ("Frost drifts", "Up to ~3.5 m against the walls"), ("Spawn", "SPAWN_Corner_FrontLeft")]),
-    ("12_ice_field", 11, "Ice Field", "Rocks made of ice cubes",
-     "The front-right corner is lumpy frost with ice cubes half-buried like boulders and frozen peas scattered "
-     "between them. It's uneven ground for chases, and a wave spawns at the far corner.",
-     [("Ice cubes", "14 cubes, 1-2.5 m"), ("Frozen peas", "26 small rolling-sized props"),
-      ("Mounds", "Up to 1.7 m"), ("Spawn", "SPAWN_Corner_FrontRight")]),
+    ("11_bluff", 10, "Broccoli Bluff", "A raised grove in the corner",
+     "The front-left corner is now a 2.2 m frost mesa with blue ice cliffs and broccoli trees on top. Two ramps "
+     "lead up, one from the east and one from the north. A wave spawns on the top, so enemies come pouring down "
+     "the ramps, and the jam jar sits at its foot.",
+     [("Mesa", "About 16 x 17 m, 2.2 m high"), ("Ramps", "East (11 m) and north (9 m)"),
+      ("Cover", "Broccoli trees on top"), ("Spawn", "SPAWN_Corner_FrontLeft, on top")]),
+    ("12_glacier", 11, "The Glacier", "The highest ground on the floor",
+     "A 2.8 m slab of blue ice fills the front-right corner, with frozen peas and ice-shard clusters on its top. "
+     "Walk up the long ramp from the west or the shorter one from the north. From up there you can see the whole "
+     "fridge, but the top is a sheet of ice and your feet slide.",
+     [("Top", "About 21 x 26 m, 2.8 m up"), ("Ramps", "West (13 m) and north (11 m)"),
+      ("Hazard", "Slippery ice across the top"), ("Spawn", "SPAWN_Corner_FrontRight")]),
+    ("15_cake_hill", 12, "Cake Hill", "A birthday cake with a slice missing",
+     "Two tiers of sponge and pink frosting on a cake board, with candles, strawberries and piped stars around "
+     "the rims. A wafer leans on the first tier as a ramp, a macaron is the step up to the second, and Lunchbox 05 "
+     "waits on top. The purple jello pad launches you straight up.",
+     [("Tiers", "2.65 m and 4.55 m"), ("Way up", "Wafer ramp, then a macaron step"),
+      ("Shortcut", "Purple jello pad"), ("Reward", "Lunchbox 05 on the top tier")]),
+    ("16_lasagna", 13, "Lasagna Dish", "Climb onto the noodles",
+     "A glass dish of lasagna with one portion already served. A noodle that slid out over the rim is the ramp "
+     "up from the plaza side. The seven portions left make a 2.3 m plateau with a gap in it, and a wave spawns "
+     "just behind the dish.",
+     [("Dish", "14 x 9 m, 2.3 m tall"), ("Way up", "The noodle ramp"),
+      ("Top", "Seven portions, one missing"), ("Spawn", "SPAWN_Lasagna")]),
+    ("17_tupperware", 14, "Tupperware Terraces", "Three lids, stacked",
+     "Three leftover tubs stacked like terraces: rice under a blue lid, sauce under green and guacamole under "
+     "red. A celery stick leans on the bottom tub as a ramp, then you hop up lid by lid to Lunchbox 06. The blue "
+     "jello pad next to it skips the climb.",
+     [("Lids", "1.7 > 3.3 > 4.9 m"), ("Ramp", "Celery stick, 10 m"),
+      ("Shortcut", "Blue jello pad"), ("Reward", "Lunchbox 06 on the top lid")]),
+    ("19_juice_spill", 15, "Fallen Juice Bottle", "A wall across the right side",
+     "An orange-juice bottle lying on its side between the plaza and the soda six-pack, with its cap rolled away "
+     "and juice pooling at the neck. The bottle is a long low wall to run around or hide behind, and the spill "
+     "is slippery.",
+     [("Bottle", "About 10 m long, on its side"), ("Hazard", "Juice spill: slippery"),
+      ("Use", "Cover between the plaza and the soda pack"), ("Nearby", "Soda six-pack spawner")]),
+    ("18_mushrooms", 16, "Mushroom Steps", "Hop from cap to cap",
+     "Button mushrooms grow out of the frost between the jam jar and the door bin. Five of them rise in a curve, "
+     "from 0.9 m to 3.3 m, so you can hop cap to cap up to a lookout over the snowbanks. A wave spawns just past "
+     "the smallest ones.",
+     [("Caps", "0.9, 1.5, 2.1, 2.7, 3.3 m"), ("Hops", "0.6 m rise each, easy jumps"),
+      ("View", "Over the snowbanks and the plaza"), ("Spawn", "SPAWN_Mushrooms")]),
 ]
 
 for img, n, title, sub, body, facts in ZONE_PAGES:
@@ -533,8 +635,12 @@ c.drawString(40, 482, f"{stats['textures']} tiny textures (16-128 px), painted b
 pick = ["FridgeFloor", "Frost", "FridgeWall", "Glass", "CrisperPlastic", "Cheese", "Cheddar", "Cracker", "MilkLabel",
         "EggCarton", "Egg", "ButterWrap", "Jello", "JelloGreen", "Jam", "JamLabel", "Gingham", "PizzaTop", "Pepperoni",
         "Takeout", "Noodles", "Broccoli", "Lettuce", "Carrot", "Pickle", "Ice", "Ketchup", "Mustard", "SodaCan",
-        "Wood", "Cardboard", "Awning", "DeliSign", "Lunchbox", "LunchboxLid", "Cookie"]
-cols, cell, gap = 9, 78, 24
+        "Wood", "Cardboard", "Awning", "DeliSign", "Lunchbox", "LunchboxLid", "Cookie",
+        "FrostSlope", "IceSheet", "IceCliff", "Sponge", "Frosting", "Wafer", "MacaronPink", "Strawberry", "Candle",
+        "LasagnaLayers", "Pasta", "Basil", "TupperPlastic", "LidBlue", "Rice", "Guac", "Celery", "Juice",
+        "MushroomCap", "Olive", "JelloBlue", "JelloPurple"]
+pick = [n for n in pick if os.path.exists(os.path.join(LEVEL, "textures", f"T_{n}.png"))]
+cols, cell, gap = 12, 56, 18
 x0, y0 = 40, 452
 for i, name in enumerate(pick):
     src = os.path.join(LEVEL, "textures", f"T_{name}.png")
@@ -545,15 +651,15 @@ for i, name in enumerate(pick):
     im = im.resize((im.width * s, im.height * s), Image.NEAREST)
     dst = os.path.join(TMP, f"tex_{name}.png")
     im.save(dst)
-    cx, cy = x0 + (i % cols) * (cell + gap), y0 - (i // cols) * (cell + 22) - cell
+    cx, cy = x0 + (i % cols) * (cell + gap), y0 - (i // cols) * (cell + 20) - cell
     w = cell if im.width >= im.height else cell * im.width / im.height
     h = cell * im.height / im.width if im.width >= im.height else cell
     c.drawImage(dst, cx + (cell - w) / 2, cy + (cell - h) / 2, w, h)
     c.setStrokeColor(HexColor("#d3dbe4"))
     c.rect(cx, cy, cell, cell, stroke=1, fill=0)
-    c.setFont(BODY, 7.5)
+    c.setFont(BODY, 7)
     c.setFillColor(INK)
-    c.drawCentredString(cx + cell / 2, cy - 10, name)
+    c.drawCentredString(cx + cell / 2, cy - 9, name)
 footer()
 
 # --------------------------------------------------------------------------- unreal
@@ -562,7 +668,7 @@ new_page()
 heading(40, 492, "Getting it into Unreal Engine 5", 26)
 steps = [
     ("1", "Import the whole level at once", "In the Content Browser make a folder (e.g. /Game/Levels/Fridge). Then File > Import Into Level and pick SM_FridgeLevel.fbx. Unreal creates one Static Mesh per prop and places them where they were in Blender."),
-    ("2", "Keep the scale", "Leave Import Uniform Scale at 1.0. The FBX is already in centimeters, so the floor comes in at 7200 x 5600 uu."),
+    ("2", "Keep the scale", "Leave Import Uniform Scale at 1.0. The FBX is already in centimeters, so the floor comes in at 12000 x 9200 uu."),
     ("3", "Turn on collision", "Select all the imported meshes, right-click > Asset Actions > Bulk Edit via Property Matrix, and set Collision Complexity to Use Complex Collision As Simple. The ramps, jar tunnel and frost drifts then collide exactly as they look."),
     ("4", "Keep the pixel look", "Select the imported textures and set Filter to Nearest (same as the characters)."),
     ("5", "Fix the see-through parts", "Glass, the crisper drawer, the door bin, ice, jello, brine and juice come in opaque. Set those materials' Blend Mode to Translucent (or Masked for a cheap dithered look)."),
@@ -600,8 +706,9 @@ c.setFont(BOLD, 9)
 c.setFillColor(BLUE)
 c.drawString(x, y, "KEY POINTS (UNREAL CM, Y FLIPPED FROM BLENDER)")
 y -= 18
-for name in ["PLAYER_START", "LUNCHBOX_01", "LUNCHBOX_02", "LUNCHBOX_03", "LUNCHBOX_04", "SPAWN_PickleJar",
-             "SPAWN_SodaPack", "BOUNCE_Red", "BOUNCE_Green", "BOUNCE_Orange", "NPC_DeliRat"]:
+for name in ["PLAYER_START", "LUNCHBOX_01", "LUNCHBOX_02", "LUNCHBOX_03", "LUNCHBOX_04", "LUNCHBOX_05",
+             "LUNCHBOX_06", "SPAWN_PickleJar", "SPAWN_SodaPack", "BOUNCE_Red", "BOUNCE_Green", "BOUNCE_Orange",
+             "BOUNCE_Blue", "BOUNCE_Purple", "NPC_DeliRat"]:
     m = markers[name]
     ux, uy, uz = m["unreal_cm"]
     c.setFont("Courier", 8.6)
@@ -610,7 +717,7 @@ for name in ["PLAYER_START", "LUNCHBOX_01", "LUNCHBOX_02", "LUNCHBOX_03", "LUNCH
     c.drawRightString(x + 230, y, f"{ux:>8.0f}")
     c.drawRightString(x + 290, y, f"{uy:>8.0f}")
     c.drawRightString(x + 340, y, f"{uz:>6.0f}")
-    y -= 13
+    y -= 12
 c.setFont(BODY, 8)
 c.setFillColor(MUTED)
 c.drawString(x, y - 6, "Columns: X, Y, Z. Check one against the imported empty; flip the Y sign if your import differs.")

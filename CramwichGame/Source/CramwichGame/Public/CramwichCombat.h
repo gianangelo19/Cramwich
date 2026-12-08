@@ -1,5 +1,5 @@
-// One actor that runs every projectile, pickup, particle, shockwave, puddle and damage number in the arena.
-// All of them are drawn with instanced static meshes so hundreds of crumbs and toothpicks cost almost nothing.
+// One actor that runs every toothpick swing, projectile, pickup, particle, shockwave, puddle and damage number in the arena.
+// All of them are drawn with instanced static meshes so hundreds of crumbs and pickle chips cost almost nothing.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -108,6 +108,22 @@ struct FCwDamageNumber
 	FVector2D Drift;
 };
 
+/** One swing of the toothpick: the blade sweeps an arc around Toast and hits whatever it passes. */
+struct FCwSwing
+{
+	float Yaw = 0.f;       // middle of the arc
+	float Arc = 150.f;     // degrees; 360 is a full spin
+	float Reach = 230.f;   // cm from Toast's centre to the tip
+	float Damage = 20.f;
+	float Sign = 1.f;      // sweep direction
+	float Delay = 0.f;     // follow-up swings wait their turn
+	float Age = 0.f;
+	float Dur = 0.16f;
+	bool bStarted = false;
+	bool bLanded = false;
+	TArray<TWeakObjectPtr<ACramwichEnemy>, TInlineAllocator<16>> Hit;
+};
+
 struct FCwOrbiter
 {
 	FVector Pos;
@@ -136,8 +152,12 @@ public:
 	void DamageEnemy(ACramwichEnemy* E, float Amount, EDamageSource Source, const FVector& KnockDir = FVector::ZeroVector, float Knock = 0.f);
 	void DamageArea(const FVector& Center, float Radius, float Amount, EDamageSource Source, float Knock);
 
+	// ---- the toothpick: melee swings that follow Toast
+	void Slash(float Yaw, float Arc, float Reach, float Damage, float Sign, float Delay);
+	bool IsSwinging() const { return Swings.Num() > 0; }
+	float GetSwingAge() const { return Swings.Num() > 0 ? Swings[0].Age / Swings[0].Dur : -1.f; } // test log: 0..1 while cutting
+
 	// ---- projectiles
-	void FireToothpick(const FVector& From, const FVector& Dir, float Damage, int32 Pierce, float Speed);
 	void FirePickle(const FVector& From, const FVector& Dir, float Damage, float Range, float Speed);
 	void LobTomato(const FVector& From, const FVector& Target, float Damage, float AoE, float PuddleTime);
 	void FireEnemyPick(const FVector& From, const FVector& Dir, float Damage, float Speed);
@@ -161,6 +181,7 @@ public:
 	void ClearAll();
 
 private:
+	void TickSwings(float Dt);
 	void TickProjectiles(float Dt);
 	void TickParticles(float Dt);
 	void TickPickups(float Dt);
@@ -175,6 +196,7 @@ private:
 	static void Sync(UInstancedStaticMeshComponent* ISM, const TArray<FTransform>& Xf, const TArray<FLinearColor>* Colors = nullptr);
 
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> IsmToothpick;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> IsmSlash;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> IsmEnemyPick;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> IsmChip;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> IsmTomato;
@@ -191,6 +213,7 @@ private:
 
 	TArray<ACramwichEnemy*> Enemies;
 	TMap<int64, TArray<ACramwichEnemy*>> Grid;
+	TArray<FCwSwing> Swings;
 	TArray<FCwProjectile> Projectiles;
 	TArray<FCwParticle> Particles;
 	TArray<FCwRing> Rings;

@@ -120,12 +120,12 @@ namespace Cramwich
 		{
 			switch (Next)
 			{
-			case 2: L.Add(TEXT("+1 TOOTHPICK")); break;
-			case 3: L.Add(TEXT("+1 PIERCE")); L.Add(TEXT("+20% DAMAGE")); break;
-			case 4: L.Add(TEXT("+1 TOOTHPICK")); break;
-			default: L.Add(TEXT("+2 PIERCE")); L.Add(TEXT("-20% COOLDOWN")); break;
+			case 2: L.Add(TEXT("+1 slash, back the other way")); break;
+			case 3: L.Add(TEXT("+25% reach")); L.Add(TEXT("+20% damage")); break;
+			case 4: L.Add(TEXT("+1 slash")); break;
+			default: L.Add(TEXT("Slashes spin all the way round")); L.Add(TEXT("-20% cooldown")); break;
 			}
-			L.Add(FString::Printf(TEXT("+%s TOOTHPICK DMG"), *Pct(0.08f * RM)));
+			L.Add(FString::Printf(TEXT("+%s toothpick damage"), *Pct(0.08f * RM)));
 			return L;
 		}
 		if (O.Kind == EUpgradeKind::Filling)
@@ -135,49 +135,50 @@ namespace Cramwich
 			{
 				switch (F)
 				{
-				case EFilling::Lettuce: L.Add(TEXT("LEAF BLADES ORBIT")); L.Add(TEXT("YOUR SANDWICH")); L.Add(TEXT("HOLD JUMP TO GLIDE")); break;
-				case EFilling::Tomato: L.Add(TEXT("LOBS TOMATO SLICES")); L.Add(TEXT("THAT SPLAT AND")); L.Add(TEXT("LEAVE STICKY PUDDLES")); break;
-				case EFilling::Cheese: L.Add(TEXT("A CHEESE SHIELD")); L.Add(TEXT("ABSORBS THE NEXT HIT")); L.Add(TEXT("RECHARGES OVER TIME")); break;
-				case EFilling::Pickle: L.Add(TEXT("THROWS PICKLE CHIPS")); L.Add(TEXT("THAT CURVE BACK")); L.Add(TEXT("LIKE BOOMERANGS")); break;
-				case EFilling::Ham: L.Add(TEXT("HAM SLAM SHOCKWAVE")); L.Add(TEXT("EVERY FEW SECONDS")); L.Add(TEXT("+15 MAX HP")); break;
-				case EFilling::Butter: L.Add(TEXT("SHIFT SLIDE DEALS")); L.Add(TEXT("DAMAGE AND KNOCKBACK")); L.Add(TEXT("+6% MOVE SPEED")); break;
+				// sentences, wrapped by the card; short stat lines after them
+				case EFilling::Lettuce: L.Add(TEXT("Leaf blades orbit your sandwich. Hold jump to glide.")); break;
+				case EFilling::Tomato: L.Add(TEXT("Lobs tomato slices that splat and leave sticky puddles.")); break;
+				case EFilling::Cheese: L.Add(TEXT("A cheese shield absorbs the next hit, then recharges.")); break;
+				case EFilling::Pickle: L.Add(TEXT("Throws pickle chips that curve back like boomerangs.")); break;
+				case EFilling::Ham: L.Add(TEXT("A ham slam shockwave every few seconds.")); L.Add(TEXT("+15 max HP")); break;
+				case EFilling::Butter: L.Add(TEXT("Your shift slide deals damage and knockback.")); L.Add(TEXT("+6% move speed")); break;
 				default: break;
 				}
-				L.Add(TEXT("ADDS A LAYER!"));
+				L.Add(TEXT("Adds a layer!"));
 				return L;
 			}
 			switch (F)
 			{
-			case EFilling::Lettuce: L.Add(TEXT("+1 LEAF BLADE")); break;
-			case EFilling::Tomato: L.Add(Next % 2 ? TEXT("+1 TOMATO") : TEXT("+25% SPLAT SIZE")); break;
-			case EFilling::Cheese: L.Add(TEXT("FASTER RECHARGE")); if (Next == 3) L.Add(TEXT("SHIELD BURST")); if (Next == 4) L.Add(TEXT("+1 CHARGE")); break;
-			case EFilling::Pickle: L.Add(Next % 2 ? TEXT("+1 PICKLE CHIP") : TEXT("+30% RANGE")); break;
-			case EFilling::Ham: L.Add(TEXT("+BIGGER SLAM")); L.Add(TEXT("+15 MAX HP")); break;
-			case EFilling::Butter: L.Add(TEXT("SHORTER SLIDE COOLDOWN")); L.Add(TEXT("+6% MOVE SPEED")); break;
+			case EFilling::Lettuce: L.Add(TEXT("+1 leaf blade")); break;
+			case EFilling::Tomato: L.Add(Next % 2 ? TEXT("+1 tomato") : TEXT("+25% splat size")); break;
+			case EFilling::Cheese: L.Add(TEXT("Faster recharge")); if (Next == 3) L.Add(TEXT("Shield burst")); if (Next == 4) L.Add(TEXT("+1 charge")); break;
+			case EFilling::Pickle: L.Add(Next % 2 ? TEXT("+1 pickle chip") : TEXT("+30% range")); break;
+			case EFilling::Ham: L.Add(TEXT("Bigger slam")); L.Add(TEXT("+15 max HP")); break;
+			case EFilling::Butter: L.Add(TEXT("Shorter slide cooldown")); L.Add(TEXT("+6% move speed")); break;
 			default: break;
 			}
-			L.Add(FString::Printf(TEXT("+%s DAMAGE"), *Pct(0.15f * RM)));
-			L.Add(TEXT("ADDS A LAYER!"));
+			L.Add(FString::Printf(TEXT("+%s damage"), *Pct(0.15f * RM)));
+			L.Add(TEXT("Adds a layer!"));
 			return L;
 		}
 		const ECondiment C = (ECondiment)O.Index;
 		const float S = CondimentStep(C) * RM;
 		switch (C)
 		{
-		case ECondiment::Ketchup: L.Add(FString::Printf(TEXT("+%s DAMAGE"), *Pct(S))); break;
-		case ECondiment::HotSauce: L.Add(FString::Printf(TEXT("+%s ATTACK SPEED"), *Pct(S))); break;
-		case ECondiment::Mustard: L.Add(FString::Printf(TEXT("+%s AREA"), *Pct(S))); break;
-		case ECondiment::Juice: L.Add(FString::Printf(TEXT("+%s MOVE SPEED"), *Pct(S))); break;
-		case ECondiment::Cookie: L.Add(FString::Printf(TEXT("+%d MAX HP"), FMath::RoundToInt(S))); L.Add(TEXT("AND HEALS IT")); break;
-		case ECondiment::Grapes: L.Add(FString::Printf(TEXT("+%.1f HP REGEN/S"), S)); break;
-		case ECondiment::IceCube: L.Add(FString::Printf(TEXT("+%s ARMOR"), *Pct(S))); break;
-		case ECondiment::Egg: L.Add(FString::Printf(TEXT("+%s XP GAIN"), *Pct(S))); break;
-		case ECondiment::Cheddar: L.Add(FString::Printf(TEXT("+%s CRIT CHANCE"), *Pct(S))); L.Add(TEXT("+10% CRIT DAMAGE")); break;
-		case ECondiment::Chopsticks: L.Add(FString::Printf(TEXT("+%s PICKUP RANGE"), *Pct(S))); break;
-		case ECondiment::Jello: L.Add(TEXT("+1 JUMP IN THE AIR")); break;
-		case ECondiment::GoldCap: L.Add(FString::Printf(TEXT("+%s LUCK"), *Pct(S))); L.Add(TEXT("RARER CARDS, MORE TIPS")); break;
-		case ECondiment::Milk: L.Add(TEXT("+1 PROJECTILE")); L.Add(TEXT("FOR EVERY WEAPON")); break;
-		case ECondiment::Carrot: L.Add(FString::Printf(TEXT("+%s PROJECTILE SPEED"), *Pct(S))); L.Add(FString::Printf(TEXT("+%s DURATION"), *Pct(S))); break;
+		case ECondiment::Ketchup: L.Add(FString::Printf(TEXT("+%s damage"), *Pct(S))); break;
+		case ECondiment::HotSauce: L.Add(FString::Printf(TEXT("+%s attack speed"), *Pct(S))); break;
+		case ECondiment::Mustard: L.Add(FString::Printf(TEXT("+%s area"), *Pct(S))); break;
+		case ECondiment::Juice: L.Add(FString::Printf(TEXT("+%s move speed"), *Pct(S))); break;
+		case ECondiment::Cookie: L.Add(FString::Printf(TEXT("+%d max HP, and heals it"), FMath::RoundToInt(S))); break;
+		case ECondiment::Grapes: L.Add(FString::Printf(TEXT("+%.1f HP regen per second"), S)); break;
+		case ECondiment::IceCube: L.Add(FString::Printf(TEXT("+%s armor"), *Pct(S))); break;
+		case ECondiment::Egg: L.Add(FString::Printf(TEXT("+%s XP gain"), *Pct(S))); break;
+		case ECondiment::Cheddar: L.Add(FString::Printf(TEXT("+%s crit chance"), *Pct(S))); L.Add(TEXT("+10% crit damage")); break;
+		case ECondiment::Chopsticks: L.Add(FString::Printf(TEXT("+%s pickup range"), *Pct(S))); break;
+		case ECondiment::Jello: L.Add(TEXT("+1 jump in the air")); break;
+		case ECondiment::GoldCap: L.Add(FString::Printf(TEXT("+%s luck"), *Pct(S))); L.Add(TEXT("Rarer cards, more tips")); break;
+		case ECondiment::Milk: L.Add(TEXT("+1 projectile for every weapon")); L.Add(TEXT("+1 toothpick slash")); break;
+		case ECondiment::Carrot: L.Add(FString::Printf(TEXT("+%s projectile speed"), *Pct(S))); L.Add(FString::Printf(TEXT("+%s duration"), *Pct(S))); break;
 		default: break;
 		}
 		return L;

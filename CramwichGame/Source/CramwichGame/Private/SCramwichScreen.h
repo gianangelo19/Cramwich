@@ -49,6 +49,8 @@ public:
 	/** Keyboard / gamepad in menus. */
 	bool HandleKey(const FKey& Key);
 	void OnStateChanged();
+	/** Self-test only: open settings (1), how to play (2) or nothing (0). */
+	void ShowPanelForTest(int32 InPanel) { Panel = InPanel == 1 ? ECwPanel::Settings : InPanel == 2 ? ECwPanel::HowTo : ECwPanel::None; Sel = 0; }
 
 private:
 	struct FItem
@@ -84,7 +86,7 @@ private:
 	void PaintSettings(FPainter& P) const;
 	void PaintHowTo(FPainter& P) const;
 	void PaintBuild(FPainter& P, float X, float Y, bool bLarge) const;
-	void PaintMenuButton(FPainter& P, const FItem& It, const FString& Label, bool bSel, float FontSize, bool bCentered) const;
+	void PaintMenuButton(FPainter& P, const FItem& It, const FString& Label, bool bSel, float FontSize) const;
 	const FSlateBrush* IconBrush(const FString& Name) const;
 	const FSlateBrush* TexBrush(const FString& Path, FVector2D Size) const;
 	bool Project(const FVector& World, FVector2D& OutVirtual, bool& bBehind) const;

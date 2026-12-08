@@ -1,4 +1,4 @@
-// Toast, the player: a pair of bread slices with a toothpick. Fillings earned during the run stack between the
+// Toast, the player: a pair of bread slices that slashes with a toothpick. Fillings earned during the run stack between the
 // slices as separate meshes (never baked in), and each filling is also a weapon or ability.
 #pragma once
 
@@ -125,6 +125,10 @@ private:
 
 	// weapon timers
 	float ToothpickTimer = 0.5f;
+	float SlashSign = 1.f;          // alternates so swings go back and forth
+	float SlashFaceYaw = 0.f;
+	float SlashFaceTime = 0.f;
+	static constexpr float SlashGap = 0.13f; // between the swings of one volley
 	float PickleTimer = 1.f;
 	float TomatoTimer = 1.5f;
 	float HamTimer = 2.f;
@@ -154,4 +158,6 @@ public:
 	void AddShake(float Amount) { Shake = FMath::Max(Shake, Amount); }
 	void DebugKill() { IFrames = 0.f; ShieldCharges = 0.f; ApplyDamage(1e6f, GetActorLocation() + FVector(100, 0, 0)); }
 	float GetLeafRadius() const;
+	float GetSlashReach() const;
+	void DebugSlashNow() { ToothpickTimer = 0.f; }
 };

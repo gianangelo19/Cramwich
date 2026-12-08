@@ -40,6 +40,14 @@ void ACramwichHUD::SetInteractive(bool bInteractive)
 	}
 }
 
+void ACramwichHUD::ShowPanelForTest(int32 Panel)
+{
+	if (Screen.IsValid())
+	{
+		Screen->ShowPanelForTest(Panel);
+	}
+}
+
 void ACramwichHUD::OnStateChanged()
 {
 	if (Screen.IsValid())

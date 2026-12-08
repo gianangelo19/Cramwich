@@ -1,29 +1,35 @@
 {
-  "objects": 84,
-  "unique_meshes": 57,
-  "triangles": 30238,
+  "objects": 141,
+  "unique_meshes": 74,
+  "triangles": 76918,
   "per_collection": {
-    "Fridge_Shell": 6624,
+    "Fridge_Shell": 28032,
     "Fridge_Door": 712,
-    "Ceiling": 396,
-    "Door_Bins": 1310,
+    "Ceiling": 560,
+    "Door_Bins": 1738,
     "Crisper": 2032,
+    "Bounce_Pads": 1270,
     "Milk_Climb": 2344,
-    "Bounce_Pads": 762,
     "Jam_Tunnel": 748,
     "Leftovers": 1152,
     "Enemy_Spawners": 3234,
     "Deli_Counter": 600,
-    "Veg_Scatter": 5396,
-    "Ice_Scatter": 616,
-    "Props_Small": 2872,
-    "Lunchboxes": 1440
+    "Cake_Hill": 10380,
+    "Lasagna": 1716,
+    "Tupperware": 1874,
+    "Juice_Spill": 318,
+    "Mushrooms": 1232,
+    "Glacier": 600,
+    "Veg_Scatter": 9908,
+    "Ice_Scatter": 880,
+    "Props_Small": 5428,
+    "Lunchboxes": 2160
   },
-  "materials": 80,
-  "textures": 80,
+  "materials": 114,
+  "textures": 114,
   "size_m": [
-    72.0,
-    56.0,
-    22.0
+    120.0,
+    92.0,
+    26.0
   ]
 }
