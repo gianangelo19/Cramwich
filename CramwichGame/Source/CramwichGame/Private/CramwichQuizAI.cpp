@@ -262,7 +262,7 @@ FString FCwQuizMaker::GetKeyUrl()
 
 FString FCwQuizMaker::NoKeyMessage()
 {
-	return TEXT("No Gemini key yet: press GET KEY, copy the key, then press PASTE KEY.");
+	return TEXT("Add your Gemini key first: GEMINI KEY on the title screen.");
 }
 
 void FCwQuizMaker::CheckKey(const FCwAISettings& InSettings, TFunction<void(ECwKeyCheck, const FString&)> OnDone)

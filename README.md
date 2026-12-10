@@ -35,15 +35,17 @@ Picking a card opens a question first, and the fight waits while you answer. Get
 | Epic | Enumeration: tick every right answer |
 | Legendary | Identification: type the answer, with no choices |
 
-**Your notes.** In the **REVIEWER** panel, upload a PDF, Word, PowerPoint, `.txt` or `.md` file. Gemini reads it, writes 40 questions, and checks every answer against your notes before the game uses them.
+**Three steps to your first run.** The title screen numbers them, and each one unlocks the next:
 
-**Your own free key.** Making questions needs a Gemini API key. It's free, and each player uses their own: press **GET KEY** to open Google AI Studio, create a key and copy it, then press **PASTE KEY**. The game checks the key with Google and keeps it on your computer; it never goes into a build. You do this once.
+1. **GEMINI KEY.** Press **GET KEY** to open Google AI Studio, create a free key and copy it, then press **PASTE KEY**. The game checks the key with Google, shows **KEY SAVED** with a big tick, and keeps the key on your computer; it never goes into a build. Each player uses their own, once.
+2. **REVIEWER.** Upload a PDF, Word, PowerPoint, `.txt` or `.md` file. Gemini reads it, writes 40 questions, and checks every answer against your notes before the game uses them.
+3. **PLAY.** Opens once your questions are ready, right there in the Reviewer or on the title screen.
+
+A locked step shakes and says what comes first. Next time the game opens where you left off, with **PLAY** picked out.
 
 **Each key is a profile.** A key keeps its own questions and best runs: a new key starts fresh, and pasting an earlier key again brings its questions and records back. **REMOVE KEY** returns to the guest profile and leaves that key's questions and runs where they are.
 
 **Sign in with Google, if it's set up.** A copy of the game built with a Google Cloud project ([Set up Google sign-in](#set-up-google-sign-in)) also shows **SIGN IN**: players choose their Google account in the browser and don't copy a key at all. Each account is a profile too.
-
-**No key yet?** The game comes with a sample reviewer on stacks and queues, so it plays straight away.
 
 On Google's free tier, Google may use what you upload to improve its products. Leave out anything private.
 
@@ -143,7 +145,7 @@ The game asks for the `cloud-platform` and `generative-language.retriever` scope
 
 ## Testing
 
-The game can play itself. Launch with `-cramwichtest` for a 40-second run, `-cramwichtour` for a tour of the map, `-cramwichquiztest` to answer one question of each kind through the real buttons, or `-cramwichaccounttest` to sign in to made-up accounts and paste made-up keys on a stand-in Google server and check each keeps its own questions and runs. Each saves screenshots to `CramwichGame/Saved/Screenshots/Cramwich/` and quits. The unit tests cover question grading, typed answers, reading reviewer files, Gemini's replies, recognising keys and the pieces of the sign-in. The commands are in the [game's README](CramwichGame/README.md#rebuilding).
+The game can play itself. Launch with `-cramwichtest` for a 40-second run, `-cramwichtour` for a tour of the map, `-cramwichquiztest` to answer one question of each kind through the real buttons, or `-cramwichaccounttest` to walk a new player's three steps with made-up keys and accounts on a stand-in Google server and check each keeps its own questions and runs. Each saves screenshots to `CramwichGame/Saved/Screenshots/Cramwich/` and quits. The unit tests cover question grading, typed answers, reading reviewer files, Gemini's replies, recognising keys and the pieces of the sign-in. The commands are in the [game's README](CramwichGame/README.md#rebuilding).
 
 ## Built with
 

@@ -43,25 +43,25 @@ Picking a card, from a level-up or a lunchbox, opens a question first. The arena
 
 Typed answers ignore case, accents and punctuation, accept the alternatives the question lists, and forgive one typo in a word of 5 or more letters (two from 10). The first letter has to match, so *structured* never passes for *unstructured*. Questions come least-asked first, and the last three topics are held back. If there is no question of a card's format, the card is granted without one.
 
-**Out of the box** the game uses a small sample reviewer on stacks and queues (`Content/Cramwich/Quiz/`), so it plays without a key.
+**The way in is three numbered steps** on the title screen, each unlocking the next: **GEMINI KEY**, then **REVIEWER**, then **PLAY**. **PLAY** stays locked until your own notes have been turned into questions; pressing a locked step shakes it and says what comes first. The sample reviewer on stacks and queues (`Content/Cramwich/Quiz/`) is only for the self-tests.
 
 **Getting a free Gemini key.** Making questions needs Gemini. The way that always works is a free Gemini API key of your own:
 
-1. On the title screen choose **REVIEWER**, then **GET KEY**. Google AI Studio opens in your browser (https://aistudio.google.com/apikey).
+1. On the title screen choose **GEMINI KEY**, then **GET KEY**. Google AI Studio opens in your browser (https://aistudio.google.com/apikey).
 2. Sign in with a Google account, create a key there, and copy the whole key. Keys made since May 2026 start with `AQ.` and are 53 characters long; older ones start with `AIza`. The key list may show a shortened key, which won't work: use the key's own copy button.
-3. Back in the game, press **PASTE KEY**. The game checks the key with Google (a quick check that makes no questions) and keeps it only if Google accepts it. If Google can't be reached, it keeps the key as not checked yet. The panel then shows the key's first and last 4 characters, such as `Your Gemini key AQ.A...k3Q9`, and **UPLOAD** is ready.
+3. Back in the game, press **PASTE KEY**. The game checks the key with Google (a quick check that makes no questions) and keeps it only if Google accepts it. If Google can't be reached, it keeps the key as not checked yet. The panel then shows **KEY SAVED** with a big tick and the key's first and last 4 characters, such as `AQ.A...k3Q9`, and **NEXT: REVIEWER** takes you to step 2.
 
 **REMOVE KEY** forgets the key and returns to the guest profile. The key is kept in its profile's `Account.ini` on your computer; it is never logged, and the game only ever shows its first and last 4 characters.
 
 **Signing in with Google** is the other way, for a copy of the game built with a Google Cloud project and its OAuth client file in `Content/Cramwich/Auth/GoogleClient.json` (the steps are in the [main README](../README.md#set-up-google-sign-in)). Without that file there is no **SIGN IN** button, and keys work as above. With it:
 
-1. In the Reviewer, press **SIGN IN**. Google's sign-in page opens in your browser.
+1. On the **GEMINI KEY** panel, press **SIGN IN**. Google's sign-in page opens in your browser.
 2. Choose your account and allow what Cramwich asks for. The page then says you're signed in, and you can close it.
-3. Back in the game the Reviewer shows **Signed in as** your email, and **UPLOAD** is ready.
+3. Back in the game the panel shows **SIGNED IN** with your email, and **NEXT: REVIEWER** takes you to step 2.
 
-**CANCEL** stops a sign-in that is still waiting on the browser (it also gives up by itself after 5 minutes). The game never sees your password: Google's page takes it, and the game gets a token for your account, checked with PKCE and a one-time code on a port only this computer can reach. An hour-long access token is renewed by itself before an upload when it is nearly spent. If Google ends the sign-in (after 7 days while the Cloud project is in Testing, or when you remove Cramwich from your Google account), the Reviewer says so and **SIGN IN** starts again; your questions and runs stay. **SIGN OUT** revokes the token with Google and returns to the guest profile.
+**CANCEL** stops a sign-in that is still waiting on the browser (it also gives up by itself after 5 minutes). The game never sees your password: Google's page takes it, and the game gets a token for your account, checked with PKCE and a one-time code on a port only this computer can reach. An hour-long access token is renewed by itself before an upload when it is nearly spent. If Google ends the sign-in (after 7 days while the Cloud project is in Testing, or when you remove Cramwich from your Google account), the **GEMINI KEY** panel says so and **SIGN IN** starts again; your questions and runs stay, and so does **PLAY**. **SIGN OUT** revokes the token with Google and returns to the guest profile.
 
-**Profiles.** Each key and each Google account gets its own profile: its questions, the report of its last upload, and its best runs. A new key or account starts with the sample questions and no records; pasting an earlier key again, or signing back in to an earlier account, brings its profile back. Players with neither use the guest profile. Settings (volume, the retro filter, controls) belong to the computer and stay the same for every profile. A profile's folder name comes from a hash of the key or of the Google account's ID, never the key or the email. Its `Account.ini` keeps the key, or the account's email, name and refresh token: those are the secrets the game keeps, so don't share a `Saved` folder.
+**Profiles.** Each key and each Google account gets its own profile: its questions, the report of its last upload, and its best runs. A new key or account starts with no questions and no records; pasting an earlier key again, or signing back in to an earlier account, brings its profile back. Players with neither use the guest profile. Settings (volume, the retro filter, controls) belong to the computer and stay the same for every profile. A profile's folder name comes from a hash of the key or of the Google account's ID, never the key or the email. Its `Account.ini` keeps the key, or the account's email, name and refresh token: those are the secrets the game keeps, so don't share a `Saved` folder.
 
 **Developers** can test without pasting a key: put `ApiKey=` in `Config/CramwichAI.ini` (copy `Config/CramwichAI.example.ini`) or set the `GEMINI_API_KEY` environment variable. That key is used only on the guest profile; a pasted key or a sign-in always wins. `CramwichAI.ini` and `Saved/` are in `.gitignore`, and neither is packaged.
 
@@ -73,20 +73,20 @@ Typed answers ignore case, accents and punctuation, accept the alternatives the 
 - **Google's terms.** The Gemini API terms require users to be 18 or older. Each player accepts them when they make their own key; whoever owns the Cloud project accepts them for signed-in players. Read them before a wide public release.
 - **Model.** `gemini-3.8-flash` by default (free and stable). `Model=` in `Config/CramwichAI.ini` can switch it, for example to `gemini-4-hydrogen`.
 
-**Uploading a reviewer.** On the title screen choose **REVIEWER**, then **UPLOAD**, and pick a PDF, Word (`.docx`), PowerPoint (`.pptx`), `.txt` or `.md` file (PDFs up to 20 MB). Gemini goes over it in three passes:
+**Uploading a reviewer.** On the title screen choose **REVIEWER** (step 2), then **UPLOAD**, and pick a PDF, Word (`.docx`), PowerPoint (`.pptx`), `.txt` or `.md` file (PDFs up to 20 MB). Gemini goes over it in three passes:
 
 1. **Read.** Maps the topics and key facts, each with a quote copied from the reviewer. For Word, PowerPoint and text files the game checks every quote against the file, so you can see it really read your notes. A PDF goes to Gemini as it is, so its quotes can't be checked.
 2. **Write.** 40 questions: 10 true/false, 10 multiple choice, 6 matching, 6 enumeration and 8 identification.
 3. **Check.** A separate call checks every answer against the reviewer. Questions that fail are dropped.
 
-It takes a few minutes. The panel shows the pass it is on, and the title screen shows **Making questions from ...**. You can start a run meanwhile; the new questions take over when they're ready. **CANCEL** stops it. If anything fails, your current questions stay as they were. **USE SAMPLE** goes back to the sample reviewer and keeps your last bank as `QuestionBank.prev.json`.
+It takes a few minutes. The panel shows the pass it is on, and the title screen shows **Making questions from ...**. When they're ready the Reviewer says **YOUR QUESTIONS ARE READY** and offers **PLAY**. Uploading other notes later replaces the questions; you can play the old ones meanwhile, and the new ones take over when they're ready. **CANCEL** stops it. If anything fails, your current questions stay as they were.
 
 | File (in `Saved/Cramwich/Profiles/<profile>/`) | What's in it |
 |---|---|
 | `Records.sav` | Best time, kills, level and recipe, and the number of runs |
 | `QuestionBank.json` | The questions in use, and how often each has been asked |
 | `ReviewerReport.txt` | An account of the last upload: what each pass returned, which quotes matched, and which questions were dropped and why |
-| `QuestionBank.prev.json` | The bank **USE SAMPLE** set aside |
+| `QuestionBank.prev.json` | A saved bank the game couldn't read, set aside |
 | `Account.ini` | A key profile's Gemini key, or a signed-in profile's email, name and refresh token |
 
 `Saved/Cramwich/Profiles/Current.ini` names the profile in use. A packaged build keeps `Saved` in the player's own folders instead: on a Mac in `~/Library/Containers/io.github.gianangelo19.cramwich/Data/Library/Application Support/Epic/CramwichGame/Saved/` (the app runs in the App Sandbox, allowed only the network and the files the player picks; see `Build/Mac/Resources/Cramwich.entitlements`), and on Windows in `%LOCALAPPDATA%\CramwichGame\Saved\`.
@@ -137,7 +137,7 @@ Identification needs a keyboard: there is no on-screen keyboard for gamepads yet
 | Question test | Launch with `-cramwichquiztest`. It answers one question of each format through the real buttons and typing (some right, some wrong), saves `q*` screenshots, logs whether each card was granted and quits |
 | Unit tests | `"/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/CramwichGame.uproject" -nullrhi -unattended -ExecCmds="Automation RunTests Cramwich;Quit" -TestExit="Automation Test Queue Empty"`. Covers question loading and grading, typed answers, reading reviewer files, the quote check, reading Gemini's replies and errors, the request body, the developer-key settings, and the sign-in's pieces: SHA-256 and PKCE against their published test values, the client file, the sign-in address, the browser's return, token replies and the ID token Add `-cramwichdocx=<file>` and `-cramwichpptx=<file>` to test a real Word and PowerPoint file too |
 | Reviewer without the UI | `-cramwichreviewer="/path/to/notes.pdf"` makes questions from that file at start-up; add `-cramwichquit` to quit when it's done. `-cramwichdumprequests` saves each pass's request and reply to `Saved/Cramwich/Debug/` (no key or token is in them). Development builds also take `-cramwichaiini=<path>`, which reads the Gemini and Google sign-in settings from that file only |
-| Account test | Start the stand-in Google server, `python3 Tools/mock_google.py 47615 Content/Cramwich/Quiz/SampleBank.json Saved/mock_google.log`, then launch with `-cramwichaccounttest -cramwichaiini="$PWD/Tools/mock_google.ini"`. It signs in to made-up accounts in turn and checks each keeps its own questions and runs, that an access token about to run out is renewed, and that a sign-in cancelled in the browser and one Google ended are told apart. Then it pastes text that isn't a key, a key the stand-in refuses, and two keys it accepts, and checks each key keeps its own profile. It saves `a*` and `k*` screenshots, logs each step and quits. The self-tests keep their profiles in `Saved/Cramwich/Test/`, away from yours |
+| Account test | Start the stand-in Google server, `python3 Tools/mock_google.py 47615 Content/Cramwich/Quiz/SampleBank.json Saved/mock_google.log`, then launch with `-cramwichaccounttest -cramwichaiini="$PWD/Tools/mock_google.ini"`. It signs in to made-up accounts in turn and checks each keeps its own questions and runs, that an access token about to run out is renewed, and that a sign-in cancelled in the browser and one Google ended are told apart. Then it walks a new player's three steps: the title with **PLAY** locked (and pressed, to check it stays shut), text that isn't a key, a key the stand-in refuses, a key it accepts, an upload, and the title ready to play; then a second key, to check each key keeps its own profile. It saves `a*` and `k*` screenshots, logs each step and quits. The self-tests keep their profiles in `Saved/Cramwich/Test/`, away from yours |
 
 The Blender side lives in `../assets` (characters, fillings, props, icons and the fridge level). It exports FBX and PNG files to `SourceArt/`, and `Tools/ue_import.py` imports them headlessly.
 

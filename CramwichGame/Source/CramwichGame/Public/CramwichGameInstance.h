@@ -111,6 +111,11 @@ public:
 	const FString& GetReviewerNotice() const { return ReviewerNotice; }
 	/** Signed in, a key pasted, or a developer's Gemini key set: uploads can work. */
 	bool CanMakeQuestions() const { return IsSignedIn() || HasPlayerKey() || AISettings.HasKey(); }
+	/** Questions from the player's own notes are loaded (not the sample the self-tests play with): PLAY is open. */
+	bool HasOwnBank() const { return !Bank.IsEmpty() && !Bank.bSample; }
+	/** How far a player is on the way to a first run, in the title screen's order: 0 add a key, 1 upload notes, 2 play.
+	 *  A profile that already has its questions can play even when its key or sign-in needs doing again. */
+	int32 GetSetupStep() const { return HasOwnBank() ? 2 : CanMakeQuestions() ? 1 : 0; }
 	/** Re-reads Config/CramwichAI.ini and GEMINI_API_KEY (a developer's key, model and address). */
 	void RefreshAISettings();
 	/** Where a developer's key came from ("Config/CramwichAI.ini"), or empty when there is none. */
@@ -130,6 +135,8 @@ public:
 	FString GetMaskedKey() const { return FCwQuizMaker::MaskKey(PlayerKey); }
 	ECwKeyState GetKeyState() const { return KeyState; }
 	const FString& GetKeyMessage() const { return KeyMessage; }
+	/** When the last pasted key was saved (FPlatformTime seconds; 0 if none this session), for the screen's "saved" moment. */
+	double GetKeySavedAt() const { return KeySavedAt; }
 	/** The profile a key's questions and runs are kept in: "k-" and a hash of the key (never the key itself). */
 	static FString KeyProfileId(const FString& Key);
 
@@ -197,6 +204,7 @@ private:
 	ECwKeyState KeyState = ECwKeyState::None;
 	FString KeyMessage;
 	int32 KeyCheckGen = 0;
+	double KeySavedAt = 0.0;
 	bool bRefreshing = false;
 	TArray<TFunction<void(bool, const FString&)>> TokenWaiters;
 

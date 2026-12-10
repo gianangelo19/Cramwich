@@ -400,11 +400,12 @@ void UCramwichGameInstance::PasteApiKeyText(const FString& Text)
 		Self->SwitchProfile(KeyProfileId(Key));
 		Self->PlayerKey = Key;
 		Self->SaveAccount();
+		Self->KeySavedAt = FPlatformTime::Seconds();
 		if (Result == ECwKeyCheck::Works)
 		{
 			Self->KeyState = ECwKeyState::Works;
 			Self->KeyMessage = TEXT("Your Gemini key works and is saved.");
-			Self->PlaySfx(TEXT("SFX_Select"), 0.6f, 0.f, 0.f);
+			Self->PlaySfx(TEXT("SFX_LevelUp"), 0.7f); // a step done: the same sound as a level-up
 		}
 		else
 		{
@@ -431,6 +432,7 @@ void UCramwichGameInstance::RemoveApiKey()
 	}
 	KeyState = ECwKeyState::None;
 	KeyMessage.Reset();
+	KeySavedAt = 0.0;
 	ReviewerError.Reset();
 	SwitchProfile(GuestProfile());
 	UE_LOG(LogTemp, Display, TEXT("[Cramwich] pasted key removed"));

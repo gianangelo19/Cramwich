@@ -1516,20 +1516,26 @@ void ACramwichGameMode::TickQuizTest(float Dt)
 	{
 		HUD = Cast<ACramwichHUD>(PC->GetHUD());
 	}
-	if (At(2.f)) TestPanel(3);
-	if (At(2.5f))
+	// no key or sign-in (the self-tests keep to their own profiles): the title is at step 1, the key panel offers GET KEY
+	// and PASTE KEY (and SIGN IN when it is set up), and the Reviewer only points back to the key. Pasting keys and
+	// signing in are -cramwichaccounttest's job.
+	UCramwichGameInstance* QGI = UCramwichGameInstance::Get(this);
+	if (At(1.2f)) TestShot(TEXT("q0_title"));
+	if (At(1.5f)) TestPanel(4);
+	if (At(1.9f) && QGI && HUD)
 	{
-		// no key or sign-in (the self-tests keep to their own profiles): the panel offers GET KEY and PASTE KEY (and SIGN
-		// IN when it is set up), and no UPLOAD yet. Pasting keys and signing in are -cramwichaccounttest's job.
-		UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
-		if (GI && HUD)
-		{
-			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest reviewer panel: canupload=%d setup=%d getkey=%d pastekey=%d signin=%d upload=%d signout=%d sample=%d"),
-				GI->CanMakeQuestions() ? 1 : 0, GI->IsSignInSetUp() ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0,
-				HUD->TestHasItem((uint8)ECwItem::RevPasteKey) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevSignIn) ? 1 : 0,
-				HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevSignOut) ? 1 : 0,
-				HUD->TestHasItem((uint8)ECwItem::RevSample) ? 1 : 0);
-		}
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key panel: step=%d canupload=%d setup=%d getkey=%d pastekey=%d signin=%d next=%d"),
+			QGI->GetSetupStep(), QGI->CanMakeQuestions() ? 1 : 0, QGI->IsSignInSetUp() ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0,
+			HUD->TestHasItem((uint8)ECwItem::RevPasteKey) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevSignIn) ? 1 : 0,
+			HUD->TestHasItem((uint8)ECwItem::KeyNext) ? 1 : 0);
+		TestShot(TEXT("q0_key"));
+	}
+	if (At(2.f)) TestPanel(3);
+	if (At(2.5f) && QGI && HUD)
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest reviewer panel: key=%d upload=%d play=%d"),
+			HUD->TestHasItem((uint8)ECwItem::Key) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0,
+			HUD->TestHasItem((uint8)ECwItem::RevPlay) ? 1 : 0);
 	}
 	if (At(3.f)) TestShot(TEXT("q0_reviewer"));
 	if (At(3.2f)) TestPanel(0);
@@ -1718,12 +1724,12 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 	{
 		const FCwQuizBank& B = GI->GetBank();
 		const auto Has = [HUD](ECwItem Item) { return HUD && HUD->TestHasItem((uint8)Item) ? 1 : 0; };
-		UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest %s: state=%d profile=%s email=%s key=%s keystate=%d runs=%d sample=%d questions=%d title='%s' again=%d buttons(in,up,out,sample,get,paste,remove)=%d%d%d%d%d%d%d signinerror='%s' reviewererror='%s' keymessage='%s'"),
-			What, (int32)GI->GetSignInState(), *GI->GetProfileId(), *GI->GetAccountEmail(), GI->HasPlayerKey() ? *GI->GetMaskedKey() : TEXT("-"),
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest %s: step=%d state=%d profile=%s email=%s key=%s keystate=%d runs=%d sample=%d questions=%d title='%s' again=%d buttons(get,paste,in,out,remove,next,key,upload,play)=%d%d%d%d%d%d%d%d%d signinerror='%s' reviewererror='%s' keymessage='%s'"),
+			What, GI->GetSetupStep(), (int32)GI->GetSignInState(), *GI->GetProfileId(), *GI->GetAccountEmail(), GI->HasPlayerKey() ? *GI->GetMaskedKey() : TEXT("-"),
 			(int32)GI->GetKeyState(), GI->GetRecords() ? GI->GetRecords()->Runs : -1, B.bSample ? 1 : 0, B.Questions.Num(), *B.Title,
-			GI->NeedsSignInAgain() ? 1 : 0, Has(ECwItem::RevSignIn), Has(ECwItem::RevUpload), Has(ECwItem::RevSignOut), Has(ECwItem::RevSample),
-			Has(ECwItem::RevGetKey), Has(ECwItem::RevPasteKey), Has(ECwItem::RevRemoveKey), *GI->GetSignInError(), *GI->GetReviewerError(),
-			*GI->GetKeyMessage());
+			GI->NeedsSignInAgain() ? 1 : 0, Has(ECwItem::RevGetKey), Has(ECwItem::RevPasteKey), Has(ECwItem::RevSignIn), Has(ECwItem::RevSignOut),
+			Has(ECwItem::RevRemoveKey), Has(ECwItem::KeyNext), Has(ECwItem::Key), Has(ECwItem::RevUpload), Has(ECwItem::RevPlay),
+			*GI->GetSignInError(), *GI->GetReviewerError(), *GI->GetKeyMessage());
 	};
 	// waits for the sign-in (or an upload) to finish; a step that never does fails the test
 	const auto Waiting = [this, GI](bool bUpload)
@@ -1767,7 +1773,7 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 				IFileManager::Get().DeleteDirectory(*Root, false, true);
 			}
 			GI->SignOut();
-			TestPanel(3);
+			TestPanel(4);
 			Next();
 		}
 		break;
@@ -1797,7 +1803,7 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 		}
 		break;
 	case 4:
-		if (After(0.4f)) { GI->StartReviewer(Notes); Next(); }
+		if (After(0.4f)) { TestPanel(3); GI->StartReviewer(Notes); Next(); }
 		break;
 	case 5:
 		if (!Waiting(true)) { Report(TEXT("alpha uploaded")); TestShot(TEXT("a3_alpha_questions")); Next(); }
@@ -1805,6 +1811,7 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 	case 6:
 		if (After(0.4f))
 		{
+			TestPanel(4);
 			GI->SignOut();
 			Report(TEXT("signed out"));
 			GI->SignIn(TEXT("beta@example.test"));
@@ -1841,7 +1848,7 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 	case 12:
 		if (After(0.4f))
 		{
-			TestPanel(3);
+			TestPanel(4);
 			GI->SignOut();
 			GI->SignIn(TEXT("deny@example.test"));
 			Next();
@@ -1871,57 +1878,180 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 	case 18:
 		if (After(1.2f)) { TestShot(TEXT("a8_title_signed_out_by_google")); Next(); }
 		break;
-	// ---- the player's own key: no Cloud project needed, and each key keeps its own questions and runs
+	// ---- a new player's way to a first run, with a pasted key: the title at step 1 (PLAY locked), the key panel (text
+	// that isn't a key, a key Google refuses, a key that works), the title at step 2, the Reviewer, the title ready to
+	// play. Then each key keeps its own questions and runs.
 	case 19:
 		if (After(0.4f))
 		{
-			TestPanel(3);
-			GI->SignOut();
+			TestPanel(0); GI->SignOut();
 			Next();
 		}
 		break;
 	case 20:
-		if (After(1.f)) { Report(TEXT("guest for keys")); TestShot(TEXT("k0_get_key")); Next(); }
+		if (After(1.2f))
+		{
+			Report(TEXT("title step 1"));
+			TestShot(TEXT("k0_title_step1"));
+			Next();
+		}
 		break;
 	case 21:
-		if (After(0.4f))
+		if (After(0.3f))
 		{
-			GI->PasteApiKeyText(TEXT("Copy the key from Google AI Studio"));
-			Report(TEXT("not a key"));
-			TestShot(TEXT("k1_not_a_key"));
+			const bool bClicked = HUD && HUD->TestClickItem((uint8)ECwItem::Play);
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest pressed the locked PLAY: clicked=%d"), bClicked ? 1 : 0);
 			Next();
 		}
 		break;
 	case 22:
-		if (After(0.4f)) { GI->PasteApiKeyText(BadKey); Next(); }
+		if (After(0.25f))
+		{
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest after the locked PLAY: still on the title=%d"), State == ECramwichState::Title ? 1 : 0);
+			TestShot(TEXT("k1_locked_play"));
+			Next();
+		}
 		break;
 	case 23:
-		if (!CheckingKey()) { Report(TEXT("bad key")); TestShot(TEXT("k2_bad_key")); Next(); }
+		if (After(0.3f))
+		{
+			TestPanel(4);
+			Next();
+		}
 		break;
 	case 24:
-		if (After(0.4f)) { GI->PasteApiKeyText(KeyA); Next(); }
+		if (After(0.6f))
+		{
+			Report(TEXT("key panel")); TestShot(TEXT("k2_key_panel"));
+			Next();
+		}
 		break;
 	case 25:
+		if (After(0.3f))
+		{
+			GI->PasteApiKeyText(TEXT("Copy the key from Google AI Studio"));
+			Next();
+		}
+		break;
+	case 26:
+		if (After(0.4f))
+		{
+			Report(TEXT("not a key")); TestShot(TEXT("k3_not_a_key"));
+			Next();
+		}
+		break;
+	case 27:
+		if (After(0.3f))
+		{
+			GI->PasteApiKeyText(BadKey);
+			Next();
+		}
+		break;
+	case 28:
+		if (!CheckingKey())
+		{
+			Report(TEXT("bad key")); TestShot(TEXT("k4_bad_key"));
+			Next();
+		}
+		break;
+	case 29:
+		if (After(0.4f))
+		{
+			GI->PasteApiKeyText(KeyA);
+			Next();
+		}
+		break;
+	case 30:
 		if (!CheckingKey())
 		{
 			Report(TEXT("key A"));
+			Next();
+		}
+		break;
+	case 31:
+		if (After(0.15f))
+		{
+			TestShot(TEXT("k5_key_saved_moment"));
+			Next();
+		}
+		break;
+	case 32:
+		if (After(1.3f))
+		{
+			TestShot(TEXT("k6_key_saved"));
 			if (UCramwichRecords* R = GI->GetRecords())
 			{
 				R->Runs = 5;
 				GI->SaveSettings();
 			}
-			TestShot(TEXT("k3_key_works"));
 			Next();
 		}
 		break;
-	case 26:
-		if (After(0.4f)) { GI->StartReviewer(Notes); Next(); }
+	case 33:
+		if (After(0.3f))
+		{
+			TestPanel(0);
+			Next();
+		}
 		break;
-	case 27:
-		if (!Waiting(true)) { Report(TEXT("key A uploaded")); TestShot(TEXT("k4_key_questions")); Next(); }
+	case 34:
+		if (After(1.2f))
+		{
+			Report(TEXT("title step 2")); TestShot(TEXT("k7_title_step2"));
+			Next();
+		}
 		break;
-	case 28:
-		if (After(0.4f))
+	case 35:
+		if (After(0.3f))
+		{
+			TestPanel(3);
+			Next();
+		}
+		break;
+	case 36:
+		if (After(0.6f))
+		{
+			Report(TEXT("reviewer step 2")); TestShot(TEXT("k8_reviewer_step2"));
+			Next();
+		}
+		break;
+	case 37:
+		if (After(0.3f))
+		{
+			GI->StartReviewer(Notes);
+			Next();
+		}
+		break;
+	case 38:
+		if (!Waiting(true))
+		{
+			Report(TEXT("key A uploaded"));
+			Next();
+		}
+		break;
+	case 39:
+		if (After(0.5f))
+		{
+			TestShot(TEXT("k9_questions_ready"));
+			Next();
+		}
+		break;
+	case 40:
+		if (After(0.3f))
+		{
+			TestPanel(0);
+			Next();
+		}
+		break;
+	case 41:
+		if (After(1.2f))
+		{
+			Report(TEXT("title ready")); TestShot(TEXT("k10_title_ready"));
+			Next();
+		}
+		break;
+	case 42:
+		if (After(0.3f))
 		{
 			GI->RemoveApiKey();
 			Report(TEXT("key removed"));
@@ -1929,19 +2059,28 @@ void ACramwichGameMode::TickAccountTest(float Dt)
 			Next();
 		}
 		break;
-	case 29:
-		if (!CheckingKey()) { Report(TEXT("key B")); Next(); }
+	case 43:
+		if (!CheckingKey())
+		{
+			Report(TEXT("key B"));
+			Next();
+		}
 		break;
-	case 30:
-		if (After(0.4f)) { GI->RemoveApiKey(); GI->PasteApiKeyText(KeyA); Next(); }
+	case 44:
+		if (After(0.4f))
+		{
+			GI->RemoveApiKey(); GI->PasteApiKeyText(KeyA);
+			Next();
+		}
 		break;
-	case 31:
-		if (!CheckingKey()) { Report(TEXT("key A again")); TestPanel(0); Next(); }
+	case 45:
+		if (!CheckingKey())
+		{
+			Report(TEXT("key A again"));
+			Next();
+		}
 		break;
-	case 32:
-		if (After(1.2f)) { TestShot(TEXT("k5_title_key")); Next(); }
-		break;
-	case 33:
+	case 46:
 		if (After(0.4f))
 		{
 			GI->RemoveApiKey();

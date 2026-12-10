@@ -18,7 +18,9 @@ enum class ECwItem : uint8
 {
 	None,
 	Play, Reviewer, HowTo, Settings, Quit,
-	RevUpload, RevSample, RevSignIn, RevSignOut, RevGetKey, RevPasteKey, RevRemoveKey,
+	// the title's first step, and the panel it opens: the Gemini key (or a Google sign-in)
+	Key, KeyNext,
+	RevUpload, RevSample, RevSignIn, RevSignOut, RevGetKey, RevPasteKey, RevRemoveKey, RevPlay,
 	SetRetro, SetPixels, SetSens, SetMusic, SetSfx, SetInvert, Back,
 	Card0, Card1, Card2, Reroll, Skip,
 	Shop0, Shop1, Shop2, Shop3, Shop4, Shop5, Leave,
@@ -35,7 +37,8 @@ enum class ECwPanel : uint8
 	None,
 	Settings,
 	HowTo,
-	Reviewer
+	Reviewer,
+	Key
 };
 
 class SCramwichScreen : public SLeafWidget
@@ -66,11 +69,12 @@ public:
 	bool EnsureFocus();
 	/** Self-test only: where an item's centre is, in desktop coordinates (false if it isn't on screen now). */
 	bool TestItemScreenPos(ECwItem Id, FVector2D& OutScreen) const;
-	/** Self-test only: open settings (1), how to play (2), the reviewer panel (3) or nothing (0). */
+	/** Self-test only: open settings (1), how to play (2), the reviewer panel (3), the key panel (4) or nothing (0). */
 	void ShowPanelForTest(int32 InPanel)
 	{
-		Panel = InPanel == 1 ? ECwPanel::Settings : InPanel == 2 ? ECwPanel::HowTo : InPanel == 3 ? ECwPanel::Reviewer : ECwPanel::None;
-		Sel = 0;
+		Panel = InPanel == 1 ? ECwPanel::Settings : InPanel == 2 ? ECwPanel::HowTo : InPanel == 3 ? ECwPanel::Reviewer
+			: InPanel == 4 ? ECwPanel::Key : ECwPanel::None;
+		Sel = Panel == ECwPanel::None ? TitleStartSel() : 0;
 	}
 	/** Self-test only: a point on the 1080-unit canvas in desktop coordinates, for synthetic clicks. */
 	FVector2D VirtualToScreen(const FVector2D& V) const;
@@ -129,6 +133,9 @@ private:
 	struct FPainter;
 	void PaintQuestion(FPainter& P) const;
 	void PaintReviewer(FPainter& P) const;
+	void PaintKey(FPainter& P) const;
+	/** A step's number in a square: done (green, ticked), now (mustard), or still to do. */
+	void PaintStepBadge(FPainter& P, float CX, float CY, float Size, int32 Num, int32 Look) const;
 	/** Look: 0 rest, 1 picked, 2 active, 3 right, 4 wrong, 5 missed (should have been picked), 6 dimmed. */
 	void PaintQuizBox(FPainter& P, const FItem& It, int32 Look, bool bFocus) const;
 	void PaintTitle(FPainter& P) const;
@@ -142,7 +149,9 @@ private:
 	void PaintSettings(FPainter& P) const;
 	void PaintHowTo(FPainter& P) const;
 	void PaintBuild(FPainter& P, float X, float Y, bool bLarge) const;
-	void PaintMenuButton(FPainter& P, const FItem& It, const FString& Label, bool bSel, float FontSize) const;
+	void PaintMenuButton(FPainter& P, const FItem& It, const FString& Label, bool bSel, float FontSize, bool bLocked = false) const;
+	/** The title's button for the next step to do: the key, the Reviewer, or PLAY. */
+	int32 TitleStartSel() const;
 	const FSlateBrush* IconBrush(const FString& Name) const;
 	const FSlateBrush* TexBrush(const FString& Path, FVector2D Size) const;
 	bool Project(const FVector& World, FVector2D& OutVirtual, bool& bBehind) const;
@@ -156,6 +165,13 @@ private:
 
 	mutable int32 Sel = 0; // mutable: the Reviewer's buttons pick their main action again when they change (BuildItems)
 	mutable uint32 RevButtons = 0;
+	/** The title's step when it was last painted: when it moves on, the next step's button is picked out. */
+	mutable int32 TitleStep = -1;
+	/** A locked step was pressed: the button shakes and the title says what comes first. */
+	ECwItem LockedItem = ECwItem::None;
+	double LockedAt = 0.0;
+	/** GET KEY was pressed this session: the key panel ticks that step and points at PASTE KEY. */
+	bool bKeyPageOpened = false;
 	ECwPanel Panel = ECwPanel::None;
 	double StateChangedAt = 0.0;
 	bool bWantsFocus = false;
