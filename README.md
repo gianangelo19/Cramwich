@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" width="200" alt="The Cramwich logo"></p>
+
 # Cramwich
 
 **A sandwich survivor that quizzes you on your own notes.**
@@ -35,7 +37,11 @@ Picking a card opens a question first, and the fight waits while you answer. Get
 
 **Your notes.** In the **REVIEWER** panel, upload a PDF, Word, PowerPoint, `.txt` or `.md` file. Gemini reads it, writes 40 questions, and checks every answer against your notes before the game uses them.
 
-**Your own free key.** Making questions needs a Gemini API key. It's free, and each player uses their own: press **GET KEY** to open Google AI Studio, create a key, then press **PASTE KEY**. The key stays on your computer (in `Saved/`, which git ignores) and never goes into a build.
+**Your own free key.** Making questions needs a Gemini API key. It's free, and each player uses their own: press **GET KEY** to open Google AI Studio, create a key and copy it, then press **PASTE KEY**. The game checks the key with Google and keeps it on your computer; it never goes into a build. You do this once.
+
+**Each key is a profile.** A key keeps its own questions and best runs: a new key starts fresh, and pasting an earlier key again brings its questions and records back. **REMOVE KEY** returns to the guest profile and leaves that key's questions and runs where they are.
+
+**Sign in with Google, if it's set up.** A copy of the game built with a Google Cloud project ([Set up Google sign-in](#set-up-google-sign-in)) also shows **SIGN IN**: players choose their Google account in the browser and don't copy a key at all. Each account is a profile too.
 
 **No key yet?** The game comes with a sample reviewer on stacks and queues, so it plays straight away.
 
@@ -87,7 +93,14 @@ After pulling code changes, rebuild from the `CramwichGame` folder:
 "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" CramwichGameEditor Win64 Development -Project="%CD%\CramwichGame.uproject" -WaitMutex
 ```
 
-To share the game with people who don't have Unreal, open `CramwichGame.uproject` in the editor on the Windows PC and choose **Platforms > Windows > Package Project**. That makes a normal Windows game folder with an `.exe`.
+To share the game with people who don't have Unreal, make a standalone build (below).
+
+### Make a standalone app
+
+A packaged build runs without Unreal, and its players paste their own keys. For **SIGN IN** as well, set up Google sign-in (below) before packaging. Packaging takes a while the first time, because Unreal compiles the game and prepares every asset. Run it from the `CramwichGame` folder:
+
+- **Mac:** `sh Tools/package_mac.sh` makes `Packaged/Mac/Cramwich.app`. The app isn't notarized, so on another Mac, macOS blocks it the first time: open **System Settings > Privacy & Security** and click **Open Anyway**.
+- **Windows:** double-click `Tools\package_windows.bat` (it needs Visual Studio, as above). It makes `Packaged\Windows\` with `CramwichGame.exe` inside; zip that folder to share it. If Windows warns about an unknown publisher, click **More info**, then **Run anyway**.
 
 ### Controls
 
@@ -102,6 +115,22 @@ To share the game with people who don't have Unreal, open `CramwichGame.uproject
 | Answer a question | Arrows, then Enter, or click | D-pad, then A |
 | Pause | Esc or P | Menu |
 
+## Set up Google sign-in
+
+This is optional: keys work without it. Sign-in runs on a Google Cloud project of yours. Whoever builds the game sets it up once; every signed-in player's questions are then made on that project's free Gemini tier, so they share its limits and nobody pays. Without it the Reviewer offers **GET KEY** and **PASTE KEY** only.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project, then [enable the Generative Language API](https://console.cloud.google.com/flows/enableapi?apiid=generativelanguage.googleapis.com) on it.
+2. Go to **Menu > Google Auth platform > Overview** and start the setup: name the app (Cramwich), give a support email, choose **External** under **Audience**, accept the User Data Policy, and click **Create**.
+3. Choose who can sign in, on the **Audience** page:
+   - **Testing**, the default: only the Google accounts you add under **Test users** (up to 100). Google ends these sign-ins after 7 days, and players press **SIGN IN** again.
+   - **Publish app**: anyone with a Google account. Until Google verifies the app, its sign-in page warns that it hasn't verified Cramwich (players continue past it), and at most 100 accounts can sign in.
+4. Go to **Clients > Create client**, choose **Desktop app**, name it, click **Create**, and download the JSON.
+5. Save it as `CramwichGame/Content/Cramwich/Auth/GoogleClient.json`.
+
+git ignores that file, so it stays out of the public repository, but packaged builds include it: that is how a build knows your project. Google doesn't treat a desktop app's client secret as secret, since anyone can read it out of the app.
+
+The game asks for the `cloud-platform` and `generative-language.retriever` scopes, as Google's [OAuth guide for the Gemini API](https://ai.google.dev/gemini-api/docs/oauth) does. To try a narrower set, add `"cramwich_scopes": "..."` next to `"installed"` in the JSON; `openid` and `email` are always asked for too.
+
 ## What's in the repository
 
 | Path | What's in it |
@@ -114,10 +143,10 @@ To share the game with people who don't have Unreal, open `CramwichGame.uproject
 
 ## Testing
 
-The game can play itself. Launch with `-cramwichtest` for a 40-second run, `-cramwichtour` for a tour of the map, or `-cramwichquiztest` to answer one question of each kind through the real buttons. Each saves screenshots to `CramwichGame/Saved/Screenshots/Cramwich/` and quits. The unit tests cover question grading, typed answers, reading reviewer files and Gemini's replies. The commands are in the [game's README](CramwichGame/README.md#rebuilding).
+The game can play itself. Launch with `-cramwichtest` for a 40-second run, `-cramwichtour` for a tour of the map, `-cramwichquiztest` to answer one question of each kind through the real buttons, or `-cramwichaccounttest` to sign in to made-up accounts and paste made-up keys on a stand-in Google server and check each keeps its own questions and runs. Each saves screenshots to `CramwichGame/Saved/Screenshots/Cramwich/` and quits. The unit tests cover question grading, typed answers, reading reviewer files, Gemini's replies, recognising keys and the pieces of the sign-in. The commands are in the [game's README](CramwichGame/README.md#rebuilding).
 
 ## Built with
 
 - [Unreal Engine 5.8](https://www.unrealengine.com/): C++ gameplay, and the interface painted with Slate
 - [Blender](https://www.blender.org/) for the models, fillings and the fridge level
-- [Google Gemini API](https://ai.google.dev/) (`gemini-3.8-flash`, free tier) to turn notes into questions
+- [Google Gemini API](https://ai.google.dev/) (`gemini-3.8-flash`, free tier) to turn notes into questions, with each player's own key or through Google sign-in (OAuth with PKCE)

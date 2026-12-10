@@ -3,8 +3,20 @@
 CramwichGame/Binaries/
 CramwichGame/Intermediate/
 CramwichGame/Saved/
+# packaged builds (Tools/package_mac.sh, Tools/package_windows.bat)
+CramwichGame/Packaged/
 CramwichGame/DerivedDataCache/
-CramwichGame/Build/
+# Build/ is Unreal's too, except the app icons (Tools/make_icons.sh makes them from Cramwich_Logo.png) and the Mac app settings
+CramwichGame/Build/*
+!CramwichGame/Build/Windows/
+CramwichGame/Build/Windows/*
+!CramwichGame/Build/Windows/Application.ico
+!CramwichGame/Build/Mac/
+CramwichGame/Build/Mac/*
+!CramwichGame/Build/Mac/Application.icns
+!CramwichGame/Build/Mac/Resources/
+# Unreal's own default entitlements, copied in when the project was made; Cramwich.entitlements replaces them
+CramwichGame/Build/Mac/Resources/Sandbox.*.entitlements
 CramwichGame/Plugins/*/Binaries/
 CramwichGame/Plugins/*/Intermediate/
 
@@ -26,6 +38,9 @@ __pycache__/
 *.blend1
 *.blend2
 
-# The Gemini API key for the reviewer feature (copy Config/CramwichAI.example.ini); a key pasted in the game lives in Saved/
+# a developer's own Gemini key, for testing without sign-in (copy Config/CramwichAI.example.ini)
 CramwichGame/Config/CramwichAI.ini
 CramwichGame/CramwichAI.ini
+
+# the Google sign-in client file: each copy of the game is set up with its own (see Content/Cramwich/Auth/README.txt)
+CramwichGame/Content/Cramwich/Auth/*.json

@@ -1,6 +1,8 @@
 // The system "Open" window for choosing a reviewer. Unreal's own file dialogs live in an editor-only module, so a
 // packaged game opens the platform's picker itself: NSOpenPanel on a Mac, GetOpenFileNameW on Windows.
+// Also the Dock icon while playing from the editor build on a Mac (a packaged app has its own icon).
 #include "CramwichReviewer.h"
+#include "Misc/Paths.h"
 
 #if PLATFORM_MAC
 #include "Apple/ScopeAutoreleasePool.h"
@@ -78,5 +80,31 @@ bool Cramwich::PickReviewerFile(FString& OutPath)
 
 #else
 	return false;
+#endif
+}
+
+namespace Cramwich
+{
+	void SetDockIcon(const FString& PngPath);
+}
+
+void Cramwich::SetDockIcon(const FString& PngPath)
+{
+#if PLATFORM_MAC
+	const FString Full = FPaths::ConvertRelativePathToFull(PngPath);
+	if (!FPaths::FileExists(Full))
+	{
+		return;
+	}
+	NSString* Path = [[NSString alloc] initWithUTF8String:TCHAR_TO_UTF8(*Full)];
+	MainThreadCall(^{
+		SCOPED_AUTORELEASE_POOL;
+		if (NSImage* Image = [[NSImage alloc] initWithContentsOfFile:Path])
+		{
+			[NSApp setApplicationIconImage:Image];
+			[Image release];
+		}
+		[Path release];
+	}, false, NSDefaultRunLoopMode);
 #endif
 }

@@ -1,4 +1,5 @@
 #include "SCramwichScreen.h"
+#include "Algo/Find.h"
 #include "CramwichCharacter.h"
 #include "CramwichCombat.h"
 #include "CramwichEnemy.h"
@@ -92,8 +93,24 @@ static FVector2D CwMeasure(UCramwichGameInstance* GI, float S, const FString& T,
 
 static TArray<FString> CwWrap(UCramwichGameInstance* GI, float S, const FString& T, float Size, float MaxW, bool bText)
 {
-	TArray<FString> Lines, Words;
-	T.ParseIntoArrayWS(Words);
+	TArray<FString> Lines, Split, Words;
+	T.ParseIntoArrayWS(Split);
+	// a button's name stays on one line: "PASTE KEY", "SIGN IN", "USE SAMPLE"
+	for (const FString& Wd : Split)
+	{
+		static const TCHAR* Firsts[] = { TEXT("GET"), TEXT("PASTE"), TEXT("REMOVE"), TEXT("SIGN"), TEXT("USE") };
+		static const TCHAR* Seconds[] = { TEXT("KEY"), TEXT("IN"), TEXT("OUT"), TEXT("SAMPLE") };
+		const bool bJoin = Words.Num() > 0 && Algo::FindByPredicate(Firsts, [&](const TCHAR* F) { return Words.Last().Equals(F, ESearchCase::CaseSensitive); })
+			&& Algo::FindByPredicate(Seconds, [&](const TCHAR* W) { return Wd.StartsWith(W, ESearchCase::CaseSensitive) && (Wd.Len() == FCString::Strlen(W) || !FChar::IsAlpha(Wd[FCString::Strlen(W)])); });
+		if (bJoin)
+		{
+			Words.Last() += TEXT(" ") + Wd;
+		}
+		else
+		{
+			Words.Add(Wd);
+		}
+	}
 	FString Cur;
 	for (const FString& Wd : Words)
 	{
@@ -178,13 +195,15 @@ static float EaseBack(float T)
 static const TCHAR* RevLabel(ECwItem Id, const UCramwichGameInstance* I, bool bWidest = false)
 {
 	const bool bBusy = I && I->IsMakingQuestions();
-	const bool bChecking = I && I->GetKeyState() == ECwKeyState::Checking;
+	const bool bSigningIn = I && I->GetSignInState() == ECwSignIn::SigningIn;
 	switch (Id)
 	{
 	case ECwItem::RevUpload: return bBusy ? TEXT("CANCEL") : TEXT("UPLOAD");
 	case ECwItem::RevSample: return TEXT("USE SAMPLE");
+	case ECwItem::RevSignIn: return (bSigningIn && !bWidest) ? TEXT("CANCEL") : TEXT("SIGN IN");
+	case ECwItem::RevSignOut: return TEXT("SIGN OUT");
 	case ECwItem::RevGetKey: return TEXT("GET KEY");
-	case ECwItem::RevPasteKey: return (bWidest || bChecking) ? TEXT("CHECKING...") : TEXT("PASTE KEY");
+	case ECwItem::RevPasteKey: return (I && I->GetKeyState() == ECwKeyState::Checking && !bWidest) ? TEXT("CHECKING") : TEXT("PASTE KEY");
 	case ECwItem::RevRemoveKey: return TEXT("REMOVE KEY");
 	default: return TEXT("BACK");
 	}
@@ -587,33 +606,59 @@ void SCramwichScreen::BuildItems(TArray<FItem>& Out) const
 	}
 	if (Panel == ECwPanel::Reviewer)
 	{
-		// Only what this moment needs, the main action first. Making questions: CANCEL. No key: get one, then paste it.
-		// With a key: upload, and a way to forget a pasted key (or paste a new one). USE SAMPLE only when it changes something.
+		// Only what this moment needs, the main action first. Making questions, or signing in: CANCEL. Signed in, or a
+		// key pasted: UPLOAD, and the way out (SIGN OUT, REMOVE KEY). Neither: SIGN IN when this copy has it set up, and
+		// GET KEY and PASTE KEY. USE SAMPLE only when it changes something.
 		UCramwichGameInstance* RI = GI();
-		const bool bKey = RI && RI->HasApiKey();
 		const bool bSampleIn = RI && RI->GetBank().bSample && !RI->GetBank().IsEmpty();
-		TArray<ECwItem, TInlineAllocator<4>> Ids;
-		if (RI && RI->IsMakingQuestions())
+		TArray<ECwItem, TInlineAllocator<6>> Ids;
+		if (!RI || RI->IsMakingQuestions())
 		{
 			Ids.Add(ECwItem::RevUpload);
 		}
-		else if (!bKey)
+		else if (RI->GetSignInState() == ECwSignIn::SigningIn)
 		{
-			Ids.Add(ECwItem::RevGetKey);
-			Ids.Add(ECwItem::RevPasteKey);
+			Ids.Add(ECwItem::RevSignIn);
+		}
+		else if (RI->IsSignedIn() || RI->HasPlayerKey())
+		{
+			Ids.Add(ECwItem::RevUpload);
 			if (!bSampleIn) Ids.Add(ECwItem::RevSample);
+			Ids.Add(RI->IsSignedIn() ? ECwItem::RevSignOut : ECwItem::RevRemoveKey);
+		}
+		else if (RI->NeedsSignInAgain())
+		{
+			// signed out by Google: this account's profile is still the one in use until SIGN OUT
+			if (RI->IsSignInSetUp()) Ids.Add(ECwItem::RevSignIn);
+			if (!bSampleIn) Ids.Add(ECwItem::RevSample);
+			Ids.Add(ECwItem::RevSignOut);
 		}
 		else
 		{
-			Ids.Add(ECwItem::RevUpload);
+			const bool bDevKey = RI->CanMakeQuestions(); // a developer's key in Config/CramwichAI.ini or GEMINI_API_KEY
+			if (bDevKey) Ids.Add(ECwItem::RevUpload);
+			if (RI->IsSignInSetUp()) Ids.Add(ECwItem::RevSignIn);
+			if (!bDevKey)
+			{
+				Ids.Add(ECwItem::RevGetKey);
+				Ids.Add(ECwItem::RevPasteKey);
+			}
 			if (!bSampleIn) Ids.Add(ECwItem::RevSample);
-			Ids.Add(RI->IsKeyPasted() ? ECwItem::RevRemoveKey : ECwItem::RevPasteKey);
 		}
 		Ids.Add(ECwItem::Back);
+		// when the buttons change (signed in, questions made, Google ended a sign-in) the main action is picked out again,
+		// so the arrow never sits on SIGN OUT just because something else was there before
+		uint32 Buttons = 0;
+		for (const ECwItem Id : Ids) Buttons = Buttons * 31u + (uint32)Id + 1u;
+		if (Buttons != RevButtons)
+		{
+			RevButtons = Buttons;
+			Sel = 0;
+		}
 		// each button fits its label at full size (with PaintMenuButton's arrow gutter both sides); the row is centred
 		const float Gap = 20.f, MinW = 220.f, MaxRow = CwLay::RevW - 112.f;
 		const float Gutter = 18.f + CwMeasure(RI, Scale, TEXT("▶"), CwType::Head, true, false).X + 12.f;
-		TArray<float, TInlineAllocator<4>> Ws;
+		TArray<float, TInlineAllocator<6>> Ws;
 		float Sum = 0.f;
 		for (const ECwItem Id : Ids)
 		{
@@ -804,7 +849,7 @@ void SCramwichScreen::Activate(ECwItem Id)
 		Click();
 		Panel = ECwPanel::Reviewer;
 		Sel = 0;
-		if (I) I->RefreshApiKey(); // a key added while the game was open counts
+		if (I) I->RefreshAISettings(); // a developer key added while the game was open counts
 		break;
 	case ECwItem::RevUpload:
 		if (I)
@@ -827,18 +872,39 @@ void SCramwichScreen::Activate(ECwItem Id)
 			I->UseSampleBank();
 		}
 		break;
+	case ECwItem::RevSignIn:
+		if (I && !I->IsMakingQuestions())
+		{
+			Click();
+			if (I->GetSignInState() == ECwSignIn::SigningIn)
+			{
+				I->CancelSignIn();
+			}
+			else
+			{
+				I->SignIn(); // the browser opens; the panel says to finish there
+			}
+		}
+		break;
+	case ECwItem::RevSignOut:
+		if (I && !I->IsMakingQuestions())
+		{
+			Click();
+			I->SignOut();
+		}
+		break;
 	case ECwItem::RevGetKey:
 		if (I)
 		{
 			Click();
-			I->OpenGetKeyPage();
+			I->OpenGetKeyPage(); // AI Studio opens in the browser
 		}
 		break;
 	case ECwItem::RevPasteKey:
-		if (I && !I->IsMakingQuestions() && I->GetKeyState() != ECwKeyState::Checking)
+		if (I && I->GetKeyState() != ECwKeyState::Checking)
 		{
 			Click();
-			I->PasteApiKey();
+			I->PasteApiKey(); // checked with Google; the panel says how it went
 		}
 		break;
 	case ECwItem::RevRemoveKey:
@@ -1663,12 +1729,20 @@ void SCramwichScreen::PaintTitle(FPainter& P) const
 				Line = FString::Printf(TEXT("Studying: %s"), *Cramwich::ForDisplay(I->GetBank().Title));
 			}
 			P.BodyFit(Line, CwLay::TitleX + 4.f, FPainter::CapTop(SCY, CwType::Body), CwType::Body, 760.f, CwCol::A(C, SA), 0.f, true);
+			// whose questions and best runs these are
+			if (!I->GetAccountEmail().IsEmpty() || I->HasPlayerKey())
+			{
+				const FString Who = I->HasPlayerKey() ? TEXT("Your Gemini key ") + I->GetMaskedKey()
+					: I->IsSignedIn() ? TEXT("Signed in as ") + I->GetAccountEmail()
+					: I->GetAccountEmail() + TEXT("  ·  sign in again in the Reviewer");
+				P.BodyFit(Who, CwLay::TitleX + 4.f, FPainter::CapTop(SCY + 34.f, CwType::Body), CwType::Body, 760.f, CwCol::A(CwCol::Muted, SA), 0.f, true);
+			}
 		}
 	}
 	const float FootCY = 1045.f;
 	if (UCramwichGameInstance* I = GI())
 	{
-		if (UCramwichSave* S = I->GetSave(); S && S->Runs > 0)
+		if (UCramwichRecords* S = I->GetRecords(); S && S->Runs > 0)
 		{
 			P.Text(FString::Printf(TEXT("BEST RUN  %s   •   LV %d   •   %d KILLS"), *Cramwich::FormatTime(S->BestTime), S->BestLevel, S->BestKills),
 				CwLay::TitleX, FPainter::CapTop(FootCY, CwType::Label), CwType::Label, CwCol::Cream);
@@ -2324,7 +2398,7 @@ void SCramwichScreen::PaintGameOver(FPainter& P) const
 	Row(4, TEXT("TIPS LEFT"), FString::FromInt(Pl->Tips), CwCol::Mustard);
 	if (UCramwichGameInstance* I = GI())
 	{
-		if (UCramwichSave* S = I->GetSave())
+		if (UCramwichRecords* S = I->GetRecords())
 		{
 			Row(5, TEXT("BEST TIME"), Cramwich::FormatTime(S->BestTime), CwCol::Cream);
 		}
@@ -2908,9 +2982,9 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 	const FCwQuizBank& B = I->GetBank();
 	const bool bBusy = I->IsMakingQuestions();
 	const FCwQuizMakerStatus& St = I->GetMakerStatus();
-	const ECwKeyState KS = I->GetKeyState();
+	const ECwSignIn SI = I->GetSignInState();
 	const float CX = P.VW * 0.5f, W = CwLay::RevW, H = CwLay::RevH, X = CX - W * 0.5f, Y = CwLay::RevY;
-	const float IX = X + 56.f, IW = W - 112.f, TW = FMath::Min(IW, 900.f);
+	const float IX = X + 56.f, IW = W - 112.f, TW = FMath::Min(IW, 1000.f);
 	const float BtnTop = Y + H - 44.f - CwLay::BtnH;
 	P.Box(0, 0, P.VW, 1080.f, FLinearColor(0.02f, 0.01f, 0.04f, 0.6f));
 	P.Frame(X, Y, W, H, CwCol::Crust, FLinearColor(0.08f, 0.055f, 0.1f, 0.97f), 6.f);
@@ -2957,8 +3031,10 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 		P.BodyFit(FString::Join(Bits, TEXT("  ·  ")), CX, FPainter::CapTop(BankY + 40.f, CwType::Body), CwType::Body, IW, MetaC, 0.5f);
 	}
 
-	// the one thing to read now: making questions, why the last try failed, that it worked, or what to do next
-	const float SY = Y + 412.f;
+	// the one thing to read now: making questions, why the last try failed, that it worked, or what to do next. A
+	// message sits a little higher than the progress bar, so three lines of it still leave a clear gap above the
+	// account line.
+	const float SY = Y + (bBusy ? 412.f : 404.f);
 	if (bBusy)
 	{
 		static const TCHAR* Steps[] = { TEXT("READ"), TEXT("WRITE"), TEXT("CHECK") };
@@ -2986,11 +3062,18 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 	{
 		FString Head, Body;
 		FLinearColor HeadC = CwCol::Sky;
-		// no key is not a failure, just a step still to do
-		const bool bNoKey = !I->HasApiKey() && (I->GetReviewerError().IsEmpty() || I->GetReviewerError() == FCwQuizMaker::NoKeyMessage());
-		if (KS == ECwKeyState::Checking)
+		// no key or sign-in yet is not a failure, just a step still to do
+		const bool bNoKey = !I->CanMakeQuestions() && (I->GetReviewerError().IsEmpty() || I->GetReviewerError() == FCwQuizMaker::NoKeyMessage());
+		const ECwKeyState KS = I->GetKeyState();
+		if (SI == ECwSignIn::SigningIn)
+		{
+			Head = TEXT("CONTINUE IN YOUR BROWSER");
+			Body = TEXT("Choose your Google account on the page that just opened, then come back here.");
+		}
+		else if (KS == ECwKeyState::Checking)
 		{
 			Head = TEXT("CHECKING YOUR KEY");
+			Body = I->GetKeyMessage();
 		}
 		else if (!I->GetReviewerError().IsEmpty() && !bNoKey)
 		{
@@ -2998,11 +3081,17 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 			HeadC = CwCol::Tomato;
 			Body = I->GetReviewerError() + TEXT(" Your questions are unchanged.");
 		}
+		else if (!I->GetSignInError().IsEmpty())
+		{
+			Head = TEXT("SIGN-IN DIDN'T WORK");
+			HeadC = CwCol::Tomato;
+			Body = I->GetSignInError();
+		}
 		else if (KS == ECwKeyState::Rejected)
 		{
 			Head = TEXT("THAT KEY DIDN'T WORK");
 			HeadC = CwCol::Tomato;
-			Body = I->GetKeyMessage() + (I->HasApiKey() ? TEXT(" The key you had is still in use.") : TEXT(""));
+			Body = I->GetKeyMessage();
 		}
 		else if (!I->GetReviewerNotice().IsEmpty() && !bNoKey)
 		{
@@ -3010,40 +3099,69 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 			Head = TEXT("YOUR QUESTIONS ARE READY");
 			HeadC = CwCol::Lettuce;
 		}
+		else if (KS == ECwKeyState::Works && I->HasPlayerKey())
+		{
+			Head = TEXT("YOUR KEY WORKS");
+			HeadC = CwCol::Lettuce;
+			Body = TEXT("Press UPLOAD and pick your notes. This key keeps its own questions and best runs.");
+		}
+		else if (KS == ECwKeyState::Unverified && I->HasPlayerKey())
+		{
+			Head = TEXT("KEY SAVED");
+			HeadC = CwCol::Mustard;
+			Body = I->GetKeyMessage();
+		}
+		else if (bNoKey && I->NeedsSignInAgain())
+		{
+			Head = TEXT("SIGN IN AGAIN");
+			HeadC = CwCol::Mustard;
+			Body = TEXT("Google ended your sign-in. Your questions and best runs are still here: sign in again to upload more notes.");
+		}
+		else if (bNoKey && I->IsSignInSetUp())
+		{
+			Head = TEXT("SIGN IN WITH GOOGLE");
+			HeadC = CwCol::Mustard;
+			Body = TEXT("Or use your own free Gemini key: GET KEY, copy it, then PASTE KEY. Each account keeps its own questions and runs.");
+		}
 		else if (bNoKey)
 		{
-			Head = TEXT("GET A FREE GEMINI KEY");
+			Head = TEXT("GET YOUR FREE GEMINI KEY");
 			HeadC = CwCol::Mustard;
-			Body = TEXT("Gemini writes your questions. Press GET KEY, copy the key Google shows you, then press PASTE KEY.");
+			Body = TEXT("Press GET KEY, make a key in Google AI Studio and copy it, then press PASTE KEY. Each key keeps its own questions and runs.");
 		}
 		else
 		{
 			Head = TEXT("UPLOAD YOUR NOTES");
-			Body = TEXT("PDF, Word, PowerPoint, .txt or .md. On a free key, Google may use what you upload, so leave out anything private.");
+			Body = TEXT("PDF, Word, PowerPoint, .txt or .md. Google may use what you upload to improve Gemini, so leave out anything private.");
 		}
 		P.Text(Head, CX, FPainter::CapTop(SY, CwType::Head), CwType::Head, HeadC, 0.5f);
 		P.ParaClip(Cramwich::ForDisplay(Body), CX, SY + 30.f, CwType::Body, TW, CwCol::Cream, 3, 1.65f, 0.5f);
 	}
 
-	// the key in use, one quiet line over the buttons (none while it is being checked or questions are being made)
-	if (!bBusy && I->HasApiKey() && KS != ECwKeyState::Checking)
+	// whose questions these are, one quiet line over the buttons
+	if (!bBusy && SI != ECwSignIn::SigningIn)
 	{
-		FString KeyLine = FString::Printf(TEXT("Gemini key %s"), *I->GetMaskedKey());
-		FLinearColor KeyC = CwCol::Muted;
-		if (!I->IsKeyPasted())
+		FString Who;
+		if (I->IsSignedIn())
 		{
-			KeyLine += TEXT("  ·  from ") + I->GetKeySource();
+			Who = TEXT("Signed in as ") + (I->GetAccountEmail().IsEmpty() ? FString(TEXT("your Google account")) : I->GetAccountEmail());
 		}
-		if (KS == ECwKeyState::Works)
+		else if (I->HasPlayerKey())
 		{
-			KeyLine += TEXT("  ·  works");
+			Who = TEXT("Your Gemini key ") + I->GetMaskedKey();
 		}
-		else if (KS == ECwKeyState::Unverified)
+		else if (I->NeedsSignInAgain() && !I->GetAccountEmail().IsEmpty())
 		{
-			KeyLine += TEXT("  ·  not checked yet (no connection)");
-			KeyC = CwCol::Mustard;
+			Who = TEXT("Questions and best runs of ") + I->GetAccountEmail();
 		}
-		P.BodyFit(KeyLine, CX, FPainter::CapTop(BtnTop - 30.f, CwType::Body), CwType::Body, IW, KeyC, 0.5f);
+		else if (!I->GetDevKeySource().IsEmpty())
+		{
+			Who = TEXT("Developer Gemini key from ") + I->GetDevKeySource();
+		}
+		if (!Who.IsEmpty())
+		{
+			P.BodyFit(Who, CX, FPainter::CapTop(BtnTop - 30.f, CwType::Body), CwType::Body, IW, CwCol::Muted, 0.5f);
+		}
 	}
 
 	TArray<FItem> Items;
@@ -3051,16 +3169,6 @@ void SCramwichScreen::PaintReviewer(FPainter& P) const
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		const FItem& It = Items[i];
-		const FString Label = RevLabel(It.Id, I);
-		if (It.Id == ECwItem::RevPasteKey && KS == ECwKeyState::Checking)
-		{
-			P.Frame(It.Pos.X, It.Pos.Y, It.Size.X, It.Size.Y, CwCol::A(CwCol::Edge, 0.6f), FLinearColor(0.09f, 0.06f, 0.11f, 0.85f), 4.f);
-			P.TextFit(Label, It.Pos.X + It.Size.X * 0.5f, FPainter::CapTop(It.Pos.Y + It.Size.Y * 0.5f, CwType::Head), CwType::Head,
-				It.Size.X - 60.f, CwCol::A(CwCol::Muted, 0.6f), 0.5f);
-		}
-		else
-		{
-			PaintMenuButton(P, It, Label, i == Sel, CwType::Head);
-		}
+		PaintMenuButton(P, It, RevLabel(It.Id, I), i == Sel, CwType::Head);
 	}
 }

@@ -21,6 +21,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
@@ -47,6 +48,7 @@ void ACramwichGameMode::InitGame(const FString& MapName, const FString& Options,
 	bTourMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtour"));
 	bTestMode |= bTourMode;
 	bQuizTest = FParse::Param(FCommandLine::Get(), TEXT("cramwichquiztest")) && !bTestMode;
+	bAccountTest = FParse::Param(FCommandLine::Get(), TEXT("cramwichaccounttest")) && !bTestMode && !bQuizTest;
 	QuizRng.Initialize((int32)(FPlatformTime::Cycles() & 0x7fffffff));
 }
 
@@ -291,9 +293,9 @@ void ACramwichGameMode::StartRun()
 	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
 	{
 		GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
-		if (UCramwichSave* S = GI->GetSave())
+		if (UCramwichRecords* R = GI->GetRecords())
 		{
-			S->Runs++;
+			R->Runs++;
 		}
 	}
 	if (bTestMode && P)
@@ -376,6 +378,10 @@ void ACramwichGameMode::Tick(float Dt)
 	{
 		TickQuizTest(RealDt);
 	}
+	else if (bAccountTest)
+	{
+		TickAccountTest(RealDt);
+	}
 	switch (State)
 	{
 	case ECramwichState::Title:
@@ -402,20 +408,20 @@ void ACramwichGameMode::Tick(float Dt)
 				bNewBest = false;
 				if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
 				{
-					if (UCramwichSave* S = GI->GetSave())
+					if (UCramwichRecords* R = GI->GetRecords())
 					{
-						if (RunTime > S->BestTime)
+						if (RunTime > R->BestTime)
 						{
-							S->BestTime = RunTime;
+							R->BestTime = RunTime;
 							bNewBest = true;
-							S->BestRecipe.Reset();
+							R->BestRecipe.Reset();
 							for (EFilling F : P->StackOrder)
 							{
-								S->BestRecipe.Add(Cramwich::FillingInfo(F).Name);
+								R->BestRecipe.Add(Cramwich::FillingInfo(F).Name);
 							}
 						}
-						S->BestKills = FMath::Max(S->BestKills, Combat ? Combat->Kills : 0);
-						S->BestLevel = FMath::Max(S->BestLevel, P->Level);
+						R->BestKills = FMath::Max(R->BestKills, Combat ? Combat->Kills : 0);
+						R->BestLevel = FMath::Max(R->BestLevel, P->Level);
 						GI->SaveSettings();
 					}
 					GI->PlaySfx(TEXT("SFX_GameOver"), 0.9f, 0.f, 0.f);
@@ -1497,12 +1503,8 @@ void ACramwichGameMode::TickQuizTest(float Dt)
 	const float Prev = TestTime;
 	TestTime += Dt;
 	auto At = [&](float T) { return Prev < T && TestTime >= T; };
-	// With -cramwichaiini pointing at the mock server, the title screen part also pastes keys (K seconds more)
-	FString MockIni;
-	const bool bKeyTest = FParse::Value(FCommandLine::Get(), TEXT("cramwichaiini="), MockIni);
-	const float K = bKeyTest ? 4.5f : 0.f;
 	ACramwichCharacter* P = GetPlayer();
-	if (P && TestTime > 3.5f + K)
+	if (P && TestTime > 3.5f)
 	{
 		// nothing may interrupt the script: no death, no level-up of its own
 		P->HP = P->Stats.MaxHP;
@@ -1517,54 +1519,28 @@ void ACramwichGameMode::TickQuizTest(float Dt)
 	if (At(2.f)) TestPanel(3);
 	if (At(2.5f))
 	{
-		// without a key the panel offers to get one (GET KEY opens a browser, so the test only looks for it) and
-		// has no UPLOAD yet
+		// no key or sign-in (the self-tests keep to their own profiles): the panel offers GET KEY and PASTE KEY (and SIGN
+		// IN when it is set up), and no UPLOAD yet. Pasting keys and signing in are -cramwichaccounttest's job.
 		UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
 		if (GI && HUD)
 		{
-			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest reviewer panel: key=%d getkey=%d paste=%d upload=%d remove=%d"), GI->HasApiKey() ? 1 : 0,
-				HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevPasteKey) ? 1 : 0,
-				HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevRemoveKey) ? 1 : 0);
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest reviewer panel: canupload=%d setup=%d getkey=%d pastekey=%d signin=%d upload=%d signout=%d sample=%d"),
+				GI->CanMakeQuestions() ? 1 : 0, GI->IsSignInSetUp() ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0,
+				HUD->TestHasItem((uint8)ECwItem::RevPasteKey) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevSignIn) ? 1 : 0,
+				HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevSignOut) ? 1 : 0,
+				HUD->TestHasItem((uint8)ECwItem::RevSample) ? 1 : 0);
 		}
 	}
 	if (At(3.f)) TestShot(TEXT("q0_reviewer"));
-	UCramwichGameInstance* KGI = UCramwichGameInstance::Get(this);
-	if (bKeyTest && KGI)
-	{
-		// not a key, then a key the mock rejects, then one it accepts, then REMOVE KEY by a click
-		const auto KeyLog = [KGI](const TCHAR* What)
-		{
-			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key %s: state=%d haskey=%d key=%s message='%s'"), What, (int32)KGI->GetKeyState(),
-				KGI->HasApiKey() ? 1 : 0, *KGI->GetMaskedKey(), *KGI->GetKeyMessage());
-		};
-		if (At(3.1f)) { KGI->RemoveApiKey(); KeyLog(TEXT("start")); } // the same start every run: no pasted key
-		if (At(3.2f)) { KGI->PasteApiKeyText(TEXT("this is not a key")); KeyLog(TEXT("not-a-key")); }
-		if (At(3.4f)) KGI->PasteApiKeyText(TEXT("bad-key-00000000000000000000000000000000"));
-		if (At(4.2f)) { KeyLog(TEXT("rejected")); TestShot(TEXT("q0a_key_rejected")); }
-		if (At(4.4f)) KGI->PasteApiKeyText(TEXT("AQ.FAKE-test_key0000000000000000000000000000000000000"));
-		if (At(5.2f))
-		{
-			KeyLog(TEXT("accepted"));
-			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key buttons: upload=%d remove=%d getkey=%d"), HUD && HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0,
-				HUD && HUD->TestHasItem((uint8)ECwItem::RevRemoveKey) ? 1 : 0, HUD && HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0);
-			TestShot(TEXT("q0b_key_works"));
-		}
-		if (At(5.6f))
-		{
-			const bool bClicked = HUD && HUD->TestClickItem((uint8)ECwItem::RevRemoveKey);
-			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key remove clicked=%d"), bClicked ? 1 : 0);
-		}
-		if (At(6.f)) KeyLog(TEXT("removed"));
-	}
-	if (At(3.2f + K)) TestPanel(0);
-	if (At(3.5f + K)) StartRun();
+	if (At(3.2f)) TestPanel(0);
+	if (At(3.5f)) StartRun();
 
 	static const TCHAR* Keys[] = { TEXT("tf"), TEXT("mc"), TEXT("match"), TEXT("enum"), TEXT("ident") };
 	static int32 LevelBefore = 0;
 	const int32 Ketchup = (int32)ECondiment::Ketchup;
 	for (int32 F = 0; F < 5; ++F)
 	{
-		const float B = 5.f + K + F * 4.f;
+		const float B = 5.f + F * 4.f;
 		const bool bWantRight = F % 2 == 0;
 		const EQuizFormat Fmt = (EQuizFormat)F;
 		if (At(B))
@@ -1706,10 +1682,277 @@ void ACramwichGameMode::TickQuizTest(float Dt)
 				LevelAfter > LevelBefore ? 1 : 0, bClicked && bLeft ? 1 : 0);
 		}
 	}
-	if (At(26.f + K))
+	if (At(26.f))
 	{
 		UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest done"));
 		FPlatformMisc::RequestExit(false);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ account self-test (-cramwichaccounttest)
+
+void ACramwichGameMode::TickAccountTest(float Dt)
+{
+	// With -cramwichaiini=<settings pointing at a mock Google server>: signs in to mock accounts in turn and checks that
+	// each keeps its own questions and best runs, that uploads go through the sign-in (and refresh it when it is nearly
+	// spent), that a sign-in refused in the browser and one Google has ended are told apart. Then the same for pasted
+	// keys: text that isn't a key, a key Google refuses, and two good keys with a profile each. Then quits.
+	if (GetPendingCompiles() > 0)
+	{
+		return;
+	}
+	TestTime += Dt;
+	AccountStepTime += Dt;
+	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+	if (!GI)
+	{
+		return;
+	}
+	ACramwichHUD* HUD = nullptr;
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		HUD = Cast<ACramwichHUD>(PC->GetHUD());
+	}
+	const auto Next = [this]() { ++AccountStep; AccountStepTime = 0.f; };
+	const auto Report = [GI, HUD](const TCHAR* What)
+	{
+		const FCwQuizBank& B = GI->GetBank();
+		const auto Has = [HUD](ECwItem Item) { return HUD && HUD->TestHasItem((uint8)Item) ? 1 : 0; };
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest %s: state=%d profile=%s email=%s key=%s keystate=%d runs=%d sample=%d questions=%d title='%s' again=%d buttons(in,up,out,sample,get,paste,remove)=%d%d%d%d%d%d%d signinerror='%s' reviewererror='%s' keymessage='%s'"),
+			What, (int32)GI->GetSignInState(), *GI->GetProfileId(), *GI->GetAccountEmail(), GI->HasPlayerKey() ? *GI->GetMaskedKey() : TEXT("-"),
+			(int32)GI->GetKeyState(), GI->GetRecords() ? GI->GetRecords()->Runs : -1, B.bSample ? 1 : 0, B.Questions.Num(), *B.Title,
+			GI->NeedsSignInAgain() ? 1 : 0, Has(ECwItem::RevSignIn), Has(ECwItem::RevUpload), Has(ECwItem::RevSignOut), Has(ECwItem::RevSample),
+			Has(ECwItem::RevGetKey), Has(ECwItem::RevPasteKey), Has(ECwItem::RevRemoveKey), *GI->GetSignInError(), *GI->GetReviewerError(),
+			*GI->GetKeyMessage());
+	};
+	// waits for the sign-in (or an upload) to finish; a step that never does fails the test
+	const auto Waiting = [this, GI](bool bUpload)
+	{
+		const bool bBusy = bUpload ? GI->IsMakingQuestions() : GI->GetSignInState() == ECwSignIn::SigningIn;
+		if (bBusy && AccountStepTime > 60.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Cramwich] accounttest step %d timed out"), AccountStep);
+			FPlatformMisc::RequestExit(false);
+		}
+		return bBusy || AccountStepTime < 0.3f;
+	};
+	const FString Notes = FPaths::ProjectContentDir() / TEXT("Cramwich/Quiz/SampleReviewer.txt");
+	// waits for a pasted key's check with Google
+	const auto CheckingKey = [this, GI]()
+	{
+		const bool bBusy = GI->GetKeyState() == ECwKeyState::Checking;
+		if (bBusy && AccountStepTime > 30.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Cramwich] accounttest step %d timed out"), AccountStep);
+			FPlatformMisc::RequestExit(false);
+		}
+		return bBusy || AccountStepTime < 0.3f;
+	};
+	// made-up keys in the shape of AI Studio's: the mock accepts "AQ.good..." and refuses the rest
+	const FString KeyA = TEXT("AQ.goodA") + FString::ChrN(45, TEXT('a'));
+	const FString KeyB = TEXT("AQ.goodB") + FString::ChrN(45, TEXT('b'));
+	const FString BadKey = TEXT("AQ.badkey") + FString::ChrN(44, TEXT('x'));
+
+	// each screenshot is taken a moment after the step before it, so it shows that state and not the next one
+	const auto After = [this](float Seconds) { return AccountStepTime > Seconds; };
+	switch (AccountStep)
+	{
+	case 0:
+		if (After(1.5f))
+		{
+			// a clean start: no profiles left from an earlier run (only ever the self-tests' own folder)
+			const FString Root = UCramwichGameInstance::ProfilesRoot();
+			if (Root.Contains(TEXT("/Test/Profiles")))
+			{
+				IFileManager::Get().DeleteDirectory(*Root, false, true);
+			}
+			GI->SignOut();
+			TestPanel(3);
+			Next();
+		}
+		break;
+	case 1:
+		if (After(1.f)) { Report(TEXT("guest")); TestShot(TEXT("a0_signed_out")); Next(); }
+		break;
+	case 2:
+		if (After(0.4f))
+		{
+			GI->SignIn(TEXT("alpha@example.test"));
+			Report(TEXT("signing in"));
+			TestShot(TEXT("a1_signing_in")); // this frame: Google's page is "open"
+			Next();
+		}
+		break;
+	case 3:
+		if (!Waiting(false))
+		{
+			Report(TEXT("alpha signed in"));
+			if (UCramwichRecords* R = GI->GetRecords())
+			{
+				R->Runs = 7;
+				GI->SaveSettings();
+			}
+			TestShot(TEXT("a2_alpha_signed_in"));
+			Next();
+		}
+		break;
+	case 4:
+		if (After(0.4f)) { GI->StartReviewer(Notes); Next(); }
+		break;
+	case 5:
+		if (!Waiting(true)) { Report(TEXT("alpha uploaded")); TestShot(TEXT("a3_alpha_questions")); Next(); }
+		break;
+	case 6:
+		if (After(0.4f))
+		{
+			GI->SignOut();
+			Report(TEXT("signed out"));
+			GI->SignIn(TEXT("beta@example.test"));
+			Next();
+		}
+		break;
+	case 7:
+		if (!Waiting(false))
+		{
+			// beta's sign-in comes with an access token that is nearly spent: the upload refreshes it first
+			Report(TEXT("beta signed in"));
+			GI->StartReviewer(Notes);
+			Next();
+		}
+		break;
+	case 8:
+		if (!Waiting(true))
+		{
+			Report(TEXT("beta uploaded"));
+			GI->SignOut();
+			GI->SignIn(TEXT("alpha@example.test"));
+			Next();
+		}
+		break;
+	case 9:
+		if (!Waiting(false)) { Report(TEXT("alpha again")); TestShot(TEXT("a4_alpha_again")); Next(); }
+		break;
+	case 10:
+		if (After(0.4f)) { TestPanel(0); Next(); }
+		break;
+	case 11:
+		if (After(1.2f)) { TestShot(TEXT("a5_title_signed_in")); Next(); }
+		break;
+	case 12:
+		if (After(0.4f))
+		{
+			TestPanel(3);
+			GI->SignOut();
+			GI->SignIn(TEXT("deny@example.test"));
+			Next();
+		}
+		break;
+	case 13:
+		if (!Waiting(false)) { Report(TEXT("denied")); TestShot(TEXT("a6_denied")); Next(); }
+		break;
+	case 14:
+		if (After(0.4f)) { GI->SignIn(TEXT("expire@example.test")); Next(); }
+		break;
+	case 15:
+		if (!Waiting(false))
+		{
+			// the mock ends this account's sign-in at the first refresh
+			Report(TEXT("expire signed in"));
+			GI->StartReviewer(Notes);
+			Next();
+		}
+		break;
+	case 16:
+		if (!Waiting(true)) { Report(TEXT("expired")); TestShot(TEXT("a7_sign_in_again")); Next(); }
+		break;
+	case 17:
+		if (After(0.4f)) { TestPanel(0); Next(); }
+		break;
+	case 18:
+		if (After(1.2f)) { TestShot(TEXT("a8_title_signed_out_by_google")); Next(); }
+		break;
+	// ---- the player's own key: no Cloud project needed, and each key keeps its own questions and runs
+	case 19:
+		if (After(0.4f))
+		{
+			TestPanel(3);
+			GI->SignOut();
+			Next();
+		}
+		break;
+	case 20:
+		if (After(1.f)) { Report(TEXT("guest for keys")); TestShot(TEXT("k0_get_key")); Next(); }
+		break;
+	case 21:
+		if (After(0.4f))
+		{
+			GI->PasteApiKeyText(TEXT("Copy the key from Google AI Studio"));
+			Report(TEXT("not a key"));
+			TestShot(TEXT("k1_not_a_key"));
+			Next();
+		}
+		break;
+	case 22:
+		if (After(0.4f)) { GI->PasteApiKeyText(BadKey); Next(); }
+		break;
+	case 23:
+		if (!CheckingKey()) { Report(TEXT("bad key")); TestShot(TEXT("k2_bad_key")); Next(); }
+		break;
+	case 24:
+		if (After(0.4f)) { GI->PasteApiKeyText(KeyA); Next(); }
+		break;
+	case 25:
+		if (!CheckingKey())
+		{
+			Report(TEXT("key A"));
+			if (UCramwichRecords* R = GI->GetRecords())
+			{
+				R->Runs = 5;
+				GI->SaveSettings();
+			}
+			TestShot(TEXT("k3_key_works"));
+			Next();
+		}
+		break;
+	case 26:
+		if (After(0.4f)) { GI->StartReviewer(Notes); Next(); }
+		break;
+	case 27:
+		if (!Waiting(true)) { Report(TEXT("key A uploaded")); TestShot(TEXT("k4_key_questions")); Next(); }
+		break;
+	case 28:
+		if (After(0.4f))
+		{
+			GI->RemoveApiKey();
+			Report(TEXT("key removed"));
+			GI->PasteApiKeyText(KeyB);
+			Next();
+		}
+		break;
+	case 29:
+		if (!CheckingKey()) { Report(TEXT("key B")); Next(); }
+		break;
+	case 30:
+		if (After(0.4f)) { GI->RemoveApiKey(); GI->PasteApiKeyText(KeyA); Next(); }
+		break;
+	case 31:
+		if (!CheckingKey()) { Report(TEXT("key A again")); TestPanel(0); Next(); }
+		break;
+	case 32:
+		if (After(1.2f)) { TestShot(TEXT("k5_title_key")); Next(); }
+		break;
+	case 33:
+		if (After(0.4f))
+		{
+			GI->RemoveApiKey();
+			Report(TEXT("end"));
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] accounttest done"));
+			FPlatformMisc::RequestExit(false);
+			Next();
+		}
+		break;
+	default:
+		break;
 	}
 }
 

@@ -18,7 +18,7 @@ enum class ECwItem : uint8
 {
 	None,
 	Play, Reviewer, HowTo, Settings, Quit,
-	RevUpload, RevSample, RevGetKey, RevPasteKey, RevRemoveKey,
+	RevUpload, RevSample, RevSignIn, RevSignOut, RevGetKey, RevPasteKey, RevRemoveKey,
 	SetRetro, SetPixels, SetSens, SetMusic, SetSfx, SetInvert, Back,
 	Card0, Card1, Card2, Reroll, Skip,
 	Shop0, Shop1, Shop2, Shop3, Shop4, Shop5, Leave,
@@ -154,7 +154,8 @@ private:
 	mutable float VW = 1920.f;
 	mutable FVector2D LocalSize = FVector2D(1920, 1080);
 
-	int32 Sel = 0;
+	mutable int32 Sel = 0; // mutable: the Reviewer's buttons pick their main action again when they change (BuildItems)
+	mutable uint32 RevButtons = 0;
 	ECwPanel Panel = ECwPanel::None;
 	double StateChangedAt = 0.0;
 	bool bWantsFocus = false;

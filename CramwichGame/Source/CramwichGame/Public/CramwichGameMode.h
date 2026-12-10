@@ -145,6 +145,10 @@ public:
 	bool bTourMode = false;
 	// -cramwichquiztest: the Reviewer panel and one question of each format, answered and photographed, then quit
 	bool bQuizTest = false;
+	// -cramwichaccounttest: Google sign-in against a mock server, and each account's own data, then quit
+	bool bAccountTest = false;
+	int32 AccountStep = 0;
+	float AccountStepTime = 0.f;
 
 private:
 	void SetState(ECramwichState S);
@@ -154,6 +158,7 @@ private:
 	/** The next pending level-up, or back to the run. */
 	void ContinueAfterOffer();
 	void TickQuizTest(float Dt);
+	void TickAccountTest(float Dt);
 	void ReadMarkers();
 	void TickSpawning(float Dt);
 	void TickWorld(float Dt);

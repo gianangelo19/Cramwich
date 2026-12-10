@@ -45,20 +45,32 @@ Typed answers ignore case, accents and punctuation, accept the alternatives the 
 
 **Out of the box** the game uses a small sample reviewer on stacks and queues (`Content/Cramwich/Quiz/`), so it plays without a key.
 
-**Getting a free Gemini key.** Making questions needs a Gemini API key. It's free, and each player uses their own:
+**Getting a free Gemini key.** Making questions needs Gemini. The way that always works is a free Gemini API key of your own:
 
 1. On the title screen choose **REVIEWER**, then **GET KEY**. Google AI Studio opens in your browser (https://aistudio.google.com/apikey).
 2. Sign in with a Google account, create a key there, and copy the whole key. Keys made since May 2026 start with `AQ.` and are 53 characters long; older ones start with `AIza`. The key list may show a shortened key, which won't work: use the key's own copy button.
-3. Back in the game, press **PASTE KEY**. The game checks the key with Google (a quick check that makes no questions) and saves it only if Google accepts it. If Google can't be reached, it saves the key as not checked yet. The panel then shows the key's first and last 4 characters, such as `Gemini key AQ.A...k3Q9 · works`.
+3. Back in the game, press **PASTE KEY**. The game checks the key with Google (a quick check that makes no questions) and keeps it only if Google accepts it. If Google can't be reached, it keeps the key as not checked yet. The panel then shows the key's first and last 4 characters, such as `Your Gemini key AQ.A...k3Q9`, and **UPLOAD** is ready.
 
-**REMOVE KEY** deletes the saved key. A pasted key is kept in `Saved/Cramwich/GeminiKey.ini` on your computer; it is never logged, and the game only ever shows its first and last 4 characters. Developers can instead put `ApiKey=` in `Config/CramwichAI.ini` (copy `Config/CramwichAI.example.ini`) or set the `GEMINI_API_KEY` environment variable. A pasted key wins over both. `CramwichAI.ini` and `Saved/` are in `.gitignore`, and neither is packaged.
+**REMOVE KEY** forgets the key and returns to the guest profile. The key is kept in its profile's `Account.ini` on your computer; it is never logged, and the game only ever shows its first and last 4 characters.
+
+**Signing in with Google** is the other way, for a copy of the game built with a Google Cloud project and its OAuth client file in `Content/Cramwich/Auth/GoogleClient.json` (the steps are in the [main README](../README.md#set-up-google-sign-in)). Without that file there is no **SIGN IN** button, and keys work as above. With it:
+
+1. In the Reviewer, press **SIGN IN**. Google's sign-in page opens in your browser.
+2. Choose your account and allow what Cramwich asks for. The page then says you're signed in, and you can close it.
+3. Back in the game the Reviewer shows **Signed in as** your email, and **UPLOAD** is ready.
+
+**CANCEL** stops a sign-in that is still waiting on the browser (it also gives up by itself after 5 minutes). The game never sees your password: Google's page takes it, and the game gets a token for your account, checked with PKCE and a one-time code on a port only this computer can reach. An hour-long access token is renewed by itself before an upload when it is nearly spent. If Google ends the sign-in (after 7 days while the Cloud project is in Testing, or when you remove Cramwich from your Google account), the Reviewer says so and **SIGN IN** starts again; your questions and runs stay. **SIGN OUT** revokes the token with Google and returns to the guest profile.
+
+**Profiles.** Each key and each Google account gets its own profile: its questions, the report of its last upload, and its best runs. A new key or account starts with the sample questions and no records; pasting an earlier key again, or signing back in to an earlier account, brings its profile back. Players with neither use the guest profile. Settings (volume, the retro filter, controls) belong to the computer and stay the same for every profile. A profile's folder name comes from a hash of the key or of the Google account's ID, never the key or the email. Its `Account.ini` keeps the key, or the account's email, name and refresh token: those are the secrets the game keeps, so don't share a `Saved` folder.
+
+**Developers** can test without pasting a key: put `ApiKey=` in `Config/CramwichAI.ini` (copy `Config/CramwichAI.example.ini`) or set the `GEMINI_API_KEY` environment variable. That key is used only on the guest profile; a pasted key or a sign-in always wins. `CramwichAI.ini` and `Saved/` are in `.gitignore`, and neither is packaged.
 
 **About Google's free tier.**
 
-- **Limits.** Free keys get a limited number of requests a minute and a day; your own limits show in AI Studio. One upload makes three requests, plus retries. If the per-minute limit is hit the game waits and tries again, up to 3 times. If the daily limit is used up it says so: the limit resets at midnight Pacific time.
+- **Limits.** Free keys get a limited number of requests a minute and a day; your own limits show in AI Studio. Signed-in players share the Cloud project's free limits instead, shown in the Google Cloud console under the Generative Language API's quotas. One upload makes three requests, plus retries. If the per-minute limit is hit the game waits and tries again, up to 3 times. If the daily limit is used up it says so: the limit resets at midnight Pacific time.
 - **Privacy.** On the free tier Google may use what you send, uploaded notes included, to improve its products, and people at Google may read it. Don't upload anything private.
-- **Where it works.** In the EU, the UK and Switzerland, Google's terms allow only paid keys.
-- **Google's terms.** The Gemini API terms are written for developers, not consumer apps, and require users to be 18 or older. Each player accepts them when they make their own key. Read them before a wide public release.
+- **Where it works.** Google's terms allow only the paid tier in the EU, the UK and Switzerland, so players there need a paid key, or the project on a paid plan.
+- **Google's terms.** The Gemini API terms require users to be 18 or older. Each player accepts them when they make their own key; whoever owns the Cloud project accepts them for signed-in players. Read them before a wide public release.
 - **Model.** `gemini-3.8-flash` by default (free and stable). `Model=` in `Config/CramwichAI.ini` can switch it, for example to `gemini-4-hydrogen`.
 
 **Uploading a reviewer.** On the title screen choose **REVIEWER**, then **UPLOAD**, and pick a PDF, Word (`.docx`), PowerPoint (`.pptx`), `.txt` or `.md` file (PDFs up to 20 MB). Gemini goes over it in three passes:
@@ -69,10 +81,15 @@ Typed answers ignore case, accents and punctuation, accept the alternatives the 
 
 It takes a few minutes. The panel shows the pass it is on, and the title screen shows **Making questions from ...**. You can start a run meanwhile; the new questions take over when they're ready. **CANCEL** stops it. If anything fails, your current questions stay as they were. **USE SAMPLE** goes back to the sample reviewer and keeps your last bank as `QuestionBank.prev.json`.
 
-| File (in `Saved/Cramwich/`) | What's in it |
+| File (in `Saved/Cramwich/Profiles/<profile>/`) | What's in it |
 |---|---|
+| `Records.sav` | Best time, kills, level and recipe, and the number of runs |
 | `QuestionBank.json` | The questions in use, and how often each has been asked |
 | `ReviewerReport.txt` | An account of the last upload: what each pass returned, which quotes matched, and which questions were dropped and why |
+| `QuestionBank.prev.json` | The bank **USE SAMPLE** set aside |
+| `Account.ini` | A key profile's Gemini key, or a signed-in profile's email, name and refresh token |
+
+`Saved/Cramwich/Profiles/Current.ini` names the profile in use. A packaged build keeps `Saved` in the player's own folders instead: on a Mac in `~/Library/Containers/io.github.gianangelo19.cramwich/Data/Library/Application Support/Epic/CramwichGame/Saved/` (the app runs in the App Sandbox, allowed only the network and the files the player picks; see `Build/Mac/Resources/Cramwich.entitlements`), and on Windows in `%LOCALAPPDATA%\CramwichGame\Saved\`.
 
 Identification needs a keyboard: there is no on-screen keyboard for gamepads yet.
 
@@ -99,7 +116,7 @@ Identification needs a keyboard: there is no on-screen keyboard for gamepads yet
   - Slippery milk, yolk, fizz and juice puddles, a slippery glacier top, and a slow jam puddle.
   - The **Deli Counter**, which sells healing, damage, a bigger tip jar, a magnet, rerolls and mystery lunchboxes (three cards, one Rare or better) for bottle-cap tips.
 - **Screens.** Title, the Reviewer panel, how to play, settings, the run HUD, level-up cards, the question screen, the shop, pause (with damage per weapon), and game over (with your sandwich recipe). The HUD shows a minimap, a boss bar, damage numbers, and markers for lunchboxes and the boss.
-- **Saves.** Best runs and settings are kept between sessions.
+- **Saves.** Settings are kept for the computer, and best runs for each profile.
 - **Retro filter.** A post-process material, `M_PP_Retro`:
   - chunky pixels and depth outlines
   - coloured outlines for the player, enemies, pickups and elites
@@ -118,8 +135,9 @@ Identification needs a keyboard: there is no on-screen keyboard for gamepads yet
 | Self-test | Launch with `-cramwichtest`. It plays itself for about 40 s, saves screenshots to `Saved/Screenshots/Cramwich/`, logs FPS and quits |
 | Map tour | Launch with `-cramwichtour`. It stops at 12 landmarks with no enemies, saves a `tour_*` screenshot at each and quits |
 | Question test | Launch with `-cramwichquiztest`. It answers one question of each format through the real buttons and typing (some right, some wrong), saves `q*` screenshots, logs whether each card was granted and quits |
-| Unit tests | `"/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/CramwichGame.uproject" -nullrhi -unattended -ExecCmds="Automation RunTests Cramwich;Quit" -TestExit="Automation Test Queue Empty"`. Covers question loading and grading, typed answers, reading reviewer files, the quote check, reading Gemini's replies and errors, the request body and the key settings. Add `-cramwichdocx=<file>` and `-cramwichpptx=<file>` to test a real Word and PowerPoint file too |
-| Reviewer without the UI | `-cramwichreviewer="/path/to/notes.pdf"` makes questions from that file at start-up; add `-cramwichquit` to quit when it's done. `-cramwichdumprequests` saves each pass's request and reply to `Saved/Cramwich/Debug/` (the key is never in them). Development builds also take `-cramwichaiini=<path>`, which reads the settings from that file only (a pasted key is then kept beside it). With it, `-cramwichquiztest` also tries the key buttons (a bad key, a good one, then REMOVE KEY); that part needs `BaseUrl=` in the file pointing at a mock of the Gemini API, which isn't in the repo |
+| Unit tests | `"/Users/Shared/Epic Games/UE_5.8/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/CramwichGame.uproject" -nullrhi -unattended -ExecCmds="Automation RunTests Cramwich;Quit" -TestExit="Automation Test Queue Empty"`. Covers question loading and grading, typed answers, reading reviewer files, the quote check, reading Gemini's replies and errors, the request body, the developer-key settings, and the sign-in's pieces: SHA-256 and PKCE against their published test values, the client file, the sign-in address, the browser's return, token replies and the ID token Add `-cramwichdocx=<file>` and `-cramwichpptx=<file>` to test a real Word and PowerPoint file too |
+| Reviewer without the UI | `-cramwichreviewer="/path/to/notes.pdf"` makes questions from that file at start-up; add `-cramwichquit` to quit when it's done. `-cramwichdumprequests` saves each pass's request and reply to `Saved/Cramwich/Debug/` (no key or token is in them). Development builds also take `-cramwichaiini=<path>`, which reads the Gemini and Google sign-in settings from that file only |
+| Account test | Start the stand-in Google server, `python3 Tools/mock_google.py 47615 Content/Cramwich/Quiz/SampleBank.json Saved/mock_google.log`, then launch with `-cramwichaccounttest -cramwichaiini="$PWD/Tools/mock_google.ini"`. It signs in to made-up accounts in turn and checks each keeps its own questions and runs, that an access token about to run out is renewed, and that a sign-in cancelled in the browser and one Google ended are told apart. Then it pastes text that isn't a key, a key the stand-in refuses, and two keys it accepts, and checks each key keeps its own profile. It saves `a*` and `k*` screenshots, logs each step and quits. The self-tests keep their profiles in `Saved/Cramwich/Test/`, away from yours |
 
 The Blender side lives in `../assets` (characters, fillings, props, icons and the fridge level). It exports FBX and PNG files to `SourceArt/`, and `Tools/ue_import.py` imports them headlessly.
 
@@ -135,7 +153,9 @@ The Blender side lives in `../assets` (characters, fillings, props, icons and th
 | `CramwichLunchbox` | The chest actor |
 | `SCramwichScreen` | The whole interface, painted by one Slate widget, including the question screen and the Reviewer panel |
 | `CramwichQuiz` | Questions and the bank: the five formats, JSON loading, drawing a question, grading and typed-answer matching |
-| `CramwichQuizAI` | The three Gemini passes (read, write, check) over the Gemini API, streamed, with retries and the report; the key settings, the key check and the error messages |
+| `CramwichQuizAI` | The three Gemini passes (read, write, check) over the Gemini API, streamed, with retries and the report; the settings (sign-in token, pasted key or developer key), the key check and the error messages |
+| `CramwichGoogle` | Google sign-in: the OAuth client file, PKCE (with its own SHA-256), the one-time listener on 127.0.0.1 the browser comes back to, token exchange, renewal and revoking, and reading the ID token |
 | `CramwichReviewer` | Reads an uploaded reviewer: text out of DOCX, PPTX, TXT and MD, PDFs sent as they are, and the quote check |
-| `CramwichFilePicker` | The native open-file dialog (macOS and Windows) |
-| `CramwichPlayerController`, `CramwichHUD`, `CramwichGameInstance`, `CramwichTypes` | Input, the UI host, saves and sounds, and the shared data |
+| `CramwichFilePicker` | The native open-file dialog (macOS and Windows), and the Dock icon when run through the editor |
+| `CramwichGameInstance` | Profiles (one per key or Google account), pasting keys and signing in, settings and records, the question bank, and sounds |
+| `CramwichPlayerController`, `CramwichHUD`, `CramwichTypes` | Input, the UI host, and the shared data |

@@ -27,13 +27,13 @@ namespace CwAsk
 	constexpr int32 MinUsable = 8;
 }
 
+static const TCHAR* KeyPage = TEXT("https://aistudio.google.com/apikey");
 static constexpr int32 MaxOutputTokens = 65536;
 static constexpr int32 MaxNetRetries = 2;
 /** Free keys hit a per-minute limit easily with three passes back to back: wait it out this many times. */
 static constexpr int32 MaxRateRetries = 3;
 /** Same thinking level on every pass: changing it would throw away Gemini's cache of the reviewer between passes. */
 static const TCHAR* ThinkingLevel = TEXT("high");
-static const TCHAR* KeyPage = TEXT("https://aistudio.google.com/apikey");
 
 // ------------------------------------------------------------------------------------------------ small JSON helpers
 
@@ -222,33 +222,6 @@ FString FCwQuizMaker::SettingsPath()
 	return FPaths::ConvertRelativePathToFull(FPaths::ProjectConfigDir() / TEXT("CramwichAI.ini"));
 }
 
-FString FCwQuizMaker::SavedKeyPath()
-{
-	FString TestIni;
-	if (TestIniPath(TestIni))
-	{
-		return FPaths::ConvertRelativePathToFull(FPaths::GetPath(TestIni) / TEXT("GeminiKey.ini"));
-	}
-	return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Cramwich/GeminiKey.ini"));
-}
-
-bool FCwQuizMaker::SaveKey(const FString& Key)
-{
-	const FString K = Key.TrimStartAndEnd();
-	if (K.IsEmpty())
-	{
-		return false;
-	}
-	IFileManager::Get().MakeDirectory(*FPaths::GetPath(SavedKeyPath()), true);
-	const FString Text = FString::Printf(TEXT("; Your Gemini API key, pasted in Cramwich. Press REMOVE KEY in the game, or delete this file, to forget it.\nApiKey=%s\n"), *K);
-	return FFileHelper::SaveStringToFile(Text, *SavedKeyPath(), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-}
-
-void FCwQuizMaker::RemoveSavedKey()
-{
-	IFileManager::Get().Delete(*SavedKeyPath(), false, true, true);
-}
-
 FString FCwQuizMaker::MaskKey(const FString& Key)
 {
 	const FString K = Key.TrimStartAndEnd();
@@ -292,70 +265,6 @@ FString FCwQuizMaker::NoKeyMessage()
 	return TEXT("No Gemini key yet: press GET KEY, copy the key, then press PASTE KEY.");
 }
 
-FCwAISettings FCwQuizMaker::LoadSettings()
-{
-	FString TestIni;
-	const bool bTestIni = TestIniPath(TestIni);
-	// Config/CramwichAI.ini, or one beside the .uproject (or the packaged game's folder)
-	const TArray<FString> Paths = bTestIni ? TArray<FString>{ TestIni }
-		: TArray<FString>{ SettingsPath(), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("CramwichAI.ini")) };
-	return LoadSettingsFrom(SavedKeyPath(), Paths, bTestIni);
-}
-
-FCwAISettings FCwQuizMaker::LoadSettingsFrom(const FString& SavedKeyFile, const TArray<FString>& Paths, bool bTestIni)
-{
-	FCwAISettings S;
-
-	// 1. a key pasted in the game wins: it is the last thing the player did. (Keep the map: Find points into it.)
-	const TMap<FString, FString> SavedIni = ReadIni(SavedKeyFile);
-	if (const FString* Pasted = SavedIni.Find(TEXT("apikey")); Pasted && !Pasted->TrimStartAndEnd().IsEmpty())
-	{
-		S.ApiKey = *Pasted;
-		S.KeySource = TEXT("pasted in the game");
-	}
-	// 2. the first settings file found: the key if none yet, and the model and address
-	for (const FString& Path : Paths)
-	{
-		const TMap<FString, FString> Ini = ReadIni(Path);
-		if (Ini.IsEmpty())
-		{
-			continue;
-		}
-		if (const FString* Key = Ini.Find(TEXT("apikey")); Key && !Key->IsEmpty() && S.ApiKey.IsEmpty())
-		{
-			S.ApiKey = *Key;
-			S.KeySource = bTestIni ? Path : FPaths::GetCleanFilename(FPaths::GetPath(Path)) == TEXT("Config") ? TEXT("Config/CramwichAI.ini") : TEXT("CramwichAI.ini");
-		}
-		if (const FString* Model = Ini.Find(TEXT("model")); Model && !Model->IsEmpty())
-		{
-			S.Model = *Model;
-		}
-		if (const FString* Url = Ini.Find(TEXT("baseurl")); Url && !Url->IsEmpty())
-		{
-			S.BaseUrl = *Url;
-		}
-		break;
-	}
-	// 3. the environment: only ever the key, never an address, so a stray variable can't send the reviewer elsewhere
-	if (S.ApiKey.IsEmpty() && !bTestIni)
-	{
-		S.ApiKey = FPlatformMisc::GetEnvironmentVariable(TEXT("GEMINI_API_KEY")).TrimStartAndEnd();
-		if (!S.ApiKey.IsEmpty())
-		{
-			S.KeySource = TEXT("GEMINI_API_KEY");
-		}
-	}
-	S.ApiKey.TrimStartAndEndInline();
-	S.Model.TrimStartAndEndInline();
-	S.Model.RemoveFromStart(TEXT("models/"));
-	S.BaseUrl.TrimStartAndEndInline();
-	while (S.BaseUrl.EndsWith(TEXT("/")))
-	{
-		S.BaseUrl.LeftChopInline(1);
-	}
-	return S;
-}
-
 void FCwQuizMaker::CheckKey(const FCwAISettings& InSettings, TFunction<void(ECwKeyCheck, const FString&)> OnDone)
 {
 	TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Req = FHttpModule::Get().CreateRequest();
@@ -386,6 +295,63 @@ void FCwQuizMaker::CheckKey(const FCwAISettings& InSettings, TFunction<void(ECwK
 		OnDone(ECwKeyCheck::Unreachable, FString::Printf(TEXT("Google couldn't check the key right now (HTTP %d)."), Code));
 	});
 	Req->ProcessRequest();
+}
+
+FCwAISettings FCwQuizMaker::LoadSettings()
+{
+	FString TestIni;
+	const bool bTestIni = TestIniPath(TestIni);
+	// Config/CramwichAI.ini, or one beside the .uproject (or the packaged game's folder)
+	const TArray<FString> Paths = bTestIni ? TArray<FString>{ TestIni }
+		: TArray<FString>{ SettingsPath(), FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("CramwichAI.ini")) };
+	return LoadSettingsFrom(Paths, bTestIni);
+}
+
+FCwAISettings FCwQuizMaker::LoadSettingsFrom(const TArray<FString>& Paths, bool bTestIni)
+{
+	FCwAISettings S;
+
+	// 1. the first settings file found: a developer key, and the model and address
+	for (const FString& Path : Paths)
+	{
+		const TMap<FString, FString> Ini = ReadIni(Path);
+		if (Ini.IsEmpty())
+		{
+			continue;
+		}
+		if (const FString* Key = Ini.Find(TEXT("apikey")); Key && !Key->IsEmpty() && S.ApiKey.IsEmpty())
+		{
+			S.ApiKey = *Key;
+			S.KeySource = bTestIni ? Path : FPaths::GetCleanFilename(FPaths::GetPath(Path)) == TEXT("Config") ? TEXT("Config/CramwichAI.ini") : TEXT("CramwichAI.ini");
+		}
+		if (const FString* Model = Ini.Find(TEXT("model")); Model && !Model->IsEmpty())
+		{
+			S.Model = *Model;
+		}
+		if (const FString* Url = Ini.Find(TEXT("baseurl")); Url && !Url->IsEmpty())
+		{
+			S.BaseUrl = *Url;
+		}
+		break;
+	}
+	// 2. the environment: only ever the key, never an address, so a stray variable can't send the reviewer elsewhere
+	if (S.ApiKey.IsEmpty() && !bTestIni)
+	{
+		S.ApiKey = FPlatformMisc::GetEnvironmentVariable(TEXT("GEMINI_API_KEY")).TrimStartAndEnd();
+		if (!S.ApiKey.IsEmpty())
+		{
+			S.KeySource = TEXT("GEMINI_API_KEY");
+		}
+	}
+	S.ApiKey.TrimStartAndEndInline();
+	S.Model.TrimStartAndEndInline();
+	S.Model.RemoveFromStart(TEXT("models/"));
+	S.BaseUrl.TrimStartAndEndInline();
+	while (S.BaseUrl.EndsWith(TEXT("/")))
+	{
+		S.BaseUrl.LeftChopInline(1);
+	}
+	return S;
 }
 
 // ------------------------------------------------------------------------------------------------ prompts and schemas
@@ -799,7 +765,9 @@ bool FCwQuizMaker::Start(const FCwReviewerFile& InFile, FOnDone InOnDone)
 
 	Log(FString::Printf(TEXT("Cramwich reviewer report, %s UTC"), *FDateTime::UtcNow().ToString(TEXT("%Y-%m-%d %H:%M:%S"))));
 	Log(FString::Printf(TEXT("File: %s (%s)"), *File.Name, *File.Type));
-	Log(FString::Printf(TEXT("Model: %s at %s, key %s (%s)"), *Settings.Model, *Settings.BaseUrl, *MaskKey(Settings.ApiKey), *Settings.KeySource));
+	Log(Settings.IsSignIn()
+		? FString::Printf(TEXT("Model: %s at %s, signed in with Google"), *Settings.Model, *Settings.BaseUrl)
+		: FString::Printf(TEXT("Model: %s at %s, key %s (%s)"), *Settings.Model, *Settings.BaseUrl, *MaskKey(Settings.ApiKey), *Settings.KeySource));
 	if (File.Kind == EReviewerKind::Pdf)
 	{
 		Log(FString::Printf(TEXT("Sent as a PDF: %.1f MB, about %d pages. Gemini reads the pages itself, so the game cannot check quotes against it."), File.Pdf.Num() / (1024.0 * 1024.0), File.Parts));
@@ -865,11 +833,18 @@ void FCwQuizMaker::SendPass(EQuizMakerStage Pass)
 
 	const int32 Gen = ++Generation;
 	Request = FHttpModule::Get().CreateRequest();
-	// The key goes in a header, never in the address, so it can't end up in a log of URLs
+	// The sign-in (or key) goes in a header, never in the address, so it can't end up in a log of URLs
 	Request->SetURL(FString::Printf(TEXT("%s/v1beta/models/%s:streamGenerateContent?alt=sse"), *Settings.BaseUrl, *Settings.Model));
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("content-type"), TEXT("application/json"));
-	Request->SetHeader(TEXT("x-goog-api-key"), Settings.ApiKey);
+	if (Settings.IsSignIn())
+	{
+		Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + Settings.AccessToken);
+	}
+	else
+	{
+		Request->SetHeader(TEXT("x-goog-api-key"), Settings.ApiKey);
+	}
 	FTCHARToUTF8 Utf8(*Body);
 	Request->SetContent(TArray<uint8>(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()));
 	// The reply streams, so a long write pass keeps the connection busy; a stall of 5 minutes means it is stuck
@@ -962,10 +937,24 @@ void FCwQuizMaker::OnHttpDone(FHttpRequestPtr Req, FHttpResponsePtr Resp, bool b
 		const bool bRate = Code == 429 || R.ErrorStatus == TEXT("RESOURCE_EXHAUSTED") || Has(R.ErrorStatus, TEXT("rate_limit"))
 			|| Has(R.ErrorStatus, TEXT("quota_exceeded")) || Has(R.ErrorStatus, TEXT("too_many_requests"));
 		const bool bBusy = Code >= 500 || R.ErrorStatus == TEXT("UNAVAILABLE") || R.ErrorStatus == TEXT("INTERNAL") || R.ErrorStatus == TEXT("DEADLINE_EXCEEDED");
-		if (bKey)
+		// a sign-in without the Gemini scope, and a Cloud project where the Gemini API was never turned on
+		const bool bScope = Has(R.ErrorReason, TEXT("SCOPE_INSUFFICIENT")) || Has(Msg, TEXT("insufficient authentication scopes"));
+		const bool bApiOff = Has(R.ErrorReason, TEXT("SERVICE_DISABLED")) || Has(Msg, TEXT("has not been used in project"))
+			|| (Has(Msg, TEXT("Generative Language API")) && Has(Msg, TEXT("disabled")));
+		if (bScope)
 		{
-			Fail(Settings.KeySource == TEXT("pasted in the game")
-				? TEXT("Google didn't accept your Gemini key. Press REMOVE KEY, then paste the key again, or make a new one with GET KEY.")
+			Fail(TEXT("Your Google sign-in doesn't let Cramwich use Gemini. Press SIGN OUT, sign in again and allow everything Google asks for."));
+		}
+		else if (bApiOff)
+		{
+			Fail(TEXT("Gemini isn't turned on for this copy of Cramwich: whoever set up its Google sign-in needs to enable the Generative Language API."));
+		}
+		else if (bKey)
+		{
+			Fail(Settings.IsSignIn()
+				? FString(TEXT("Google didn't accept your sign-in. Press SIGN OUT, then sign in again."))
+				: Settings.KeySource == PastedKeySource()
+				? FString(TEXT("Google didn't accept your Gemini key. Press REMOVE KEY, then paste a new one from Google AI Studio."))
 				: FString::Printf(TEXT("Google didn't accept the Gemini key from %s. Check it, or make a new one in Google AI Studio."), *Settings.KeySource));
 		}
 		else if (bPlace)
@@ -974,7 +963,7 @@ void FCwQuizMaker::OnHttpDone(FHttpRequestPtr Req, FHttpResponsePtr Resp, bool b
 		}
 		else if (bRate && R.bDaily)
 		{
-			Fail(TEXT("This key has used today's free Gemini requests. They come back after midnight Pacific time."));
+			Fail(TEXT("Today's free Gemini requests are used up. They come back after midnight Pacific time."));
 		}
 		else if (bRate)
 		{
@@ -1008,7 +997,7 @@ void FCwQuizMaker::OnHttpDone(FHttpRequestPtr Req, FHttpResponsePtr Resp, bool b
 		{
 			Fail(Has(Msg, TEXT("verif")) || Has(R.ErrorReason, TEXT("VERIFICATION")) || Has(R.ErrorStatus, TEXT("VERIFICATION"))
 				? TEXT("Google wants you to verify your account before using the free tier. Open Google AI Studio and follow its steps.")
-				: FString::Printf(TEXT("Google says this key can't use Gemini right now: %s"), *Clip(Msg.IsEmpty() ? FString(TEXT("permission denied")) : Msg, 140)));
+				: FString::Printf(TEXT("Google says Cramwich can't use Gemini right now: %s"), *Clip(Msg.IsEmpty() ? FString(TEXT("permission denied")) : Msg, 140)));
 		}
 		else if (Code == 404)
 		{

@@ -2,8 +2,9 @@
 //   1. Read: map the topics and key facts, each with a quote copied from the reviewer (the game checks the quotes).
 //   2. Write: 10 true/false, 10 multiple choice, 6 matching, 6 enumeration and 8 identification questions.
 //   3. Check: a separate call checks every answer against the reviewer; questions that fail are dropped.
-// Each player uses their own free Gemini API key (https://aistudio.google.com/apikey). Where it comes from, first found:
-//   the key pasted in the game (Saved/Cramwich/GeminiKey.ini), ApiKey= in Config/CramwichAI.ini, GEMINI_API_KEY.
+// The requests carry one of: the player's Google sign-in (CramwichGoogle.h, when the game has a Cloud project set up), the
+// player's own free Gemini API key pasted in the Reviewer (https://aistudio.google.com/apikey), or a developer's key:
+// ApiKey= in Config/CramwichAI.ini, or GEMINI_API_KEY (never shipped in a packaged game).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -35,12 +36,16 @@ enum class ECwKeyCheck : uint8
 
 struct FCwAISettings
 {
+	/** A Gemini API key: the player's pasted one, or a developer's. */
 	FString ApiKey;
+	/** The player's Google sign-in (an OAuth access token): used instead of ApiKey when set. */
+	FString AccessToken;
 	FString Model = TEXT("gemini-3.8-flash");
 	FString BaseUrl = TEXT("https://generativelanguage.googleapis.com");
-	/** Where the key came from, for the Reviewer panel ("pasted in the game", "Config/CramwichAI.ini", "GEMINI_API_KEY"). */
+	/** Where the key came from ("pasted in the game", "Config/CramwichAI.ini", "GEMINI_API_KEY"), or the sign-in. */
 	FString KeySource;
-	bool HasKey() const { return !ApiKey.IsEmpty(); }
+	bool HasKey() const { return !ApiKey.IsEmpty() || !AccessToken.IsEmpty(); }
+	bool IsSignIn() const { return !AccessToken.IsEmpty(); }
 };
 
 struct FCwQuizMakerStatus
@@ -63,27 +68,26 @@ public:
 	/** Bank is only filled when bOk. Report is a readable account of every pass (also written to disk by the caller). */
 	using FOnDone = TFunction<void(bool bOk, FCwQuizBank&& Bank, const FString& Report)>;
 
+	/** The model and address, and a developer key if there is one (the sign-in is added by the game instance). */
 	static FCwAISettings LoadSettings();
 	/** LoadSettings from given files. bTestSettings: name the settings file by its full path and ignore GEMINI_API_KEY. */
-	static FCwAISettings LoadSettingsFrom(const FString& SavedKeyFile, const TArray<FString>& IniPaths, bool bTestSettings);
+	static FCwAISettings LoadSettingsFrom(const TArray<FString>& IniPaths, bool bTestSettings);
 	/** Config/CramwichAI.ini */
 	static FString SettingsPath();
-	/** Where a key pasted in the game is kept: Saved/Cramwich/GeminiKey.ini (beside the test settings under -cramwichaiini). */
-	static FString SavedKeyPath();
-	static bool SaveKey(const FString& Key);
-	static void RemoveSavedKey();
 	/** "AQ.A...k3Q9": the most of a key the game ever shows or writes down. */
 	static FString MaskKey(const FString& Key);
 	/** Rejects what is clearly not a key (empty, a sentence, a link) before anything is sent; OutWhy says so for the player. */
 	static bool IsPlausibleKey(const FString& Key, FString& OutWhy);
 	/** Google AI Studio's page for making a key. */
 	static FString GetKeyUrl();
-	/** What the player is told when there is no key yet. */
+	/** What the player is told when they try to upload with no key or sign-in. */
 	static FString NoKeyMessage();
 	/** Asks Google whether the key works (lists the models: no generation, nothing spent). OnDone runs on the game thread. */
 	static void CheckKey(const FCwAISettings& Settings, TFunction<void(ECwKeyCheck Result, const FString& Message)> OnDone);
+	/** KeySource of a key the player pasted. */
+	static const TCHAR* PastedKeySource() { return TEXT("pasted in the game"); }
 
-	/** Starts the three passes. False (with Status.Error set) if it is already busy or there is no key. */
+	/** Starts the three passes. False (with Status.Error set) if it is already busy or there is no sign-in or key. */
 	bool Start(const FCwReviewerFile& InFile, FOnDone InOnDone);
 	void Cancel();
 	bool IsBusy() const;

@@ -8,8 +8,8 @@ public class CramwichGame : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "Slate", "SlateCore", "UMG"
 		});
-		// the reviewer feature: Gemini over HTTP, JSON, and the system file picker
-		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json", "ApplicationCore" });
+		// the reviewer feature: Gemini over HTTP, JSON, the system file picker, and Google sign-in (a loopback socket)
+		PrivateDependencyModuleNames.AddRange(new string[] { "HTTP", "Json", "ApplicationCore", "Sockets" });
 		if (Target.Platform == UnrealTargetPlatform.Mac)
 		{
 			PublicFrameworks.Add("AppKit");

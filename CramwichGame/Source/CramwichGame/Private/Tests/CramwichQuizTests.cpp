@@ -1,8 +1,10 @@
-// Automation tests for the question bank, answer checking and the reviewer reader.
+// Automation tests for the question bank, answer checking, the reviewer reader and Google sign-in's pieces.
 // Run: UnrealEditor-Cmd CramwichGame.uproject -nullrhi -unattended -ExecCmds="Automation RunTests Cramwich;Quit"
 //   optional fixtures: -cramwichdocx="<a .docx>"  -cramwichpptx="<a .pptx>"
 #include "CramwichQuiz.h"
 #include "CramwichQuizAI.h"
+#include "CramwichGoogle.h"
+#include "CramwichGameInstance.h"
 #include "CramwichReviewer.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -524,36 +526,137 @@ bool FCwAIKeyTest::RunTest(const FString&)
 	TestFalse(TEXT("a sentence with dots"), FCwQuizMaker::IsPlausibleKey(TEXT("Copy the key. Then press PASTE KEY in the game."), Why));
 	TestEqual(TEXT("mask an auth key"), FCwQuizMaker::MaskKey(AuthKey), FString(TEXT("AQ.F...0000")));
 	TestEqual(TEXT("key page"), FCwQuizMaker::GetKeyUrl(), FString(TEXT("https://aistudio.google.com/apikey")));
+
+	// each key has its own profile, named from a hash so the key itself is never a folder name
+	const FString Id = UCramwichGameInstance::KeyProfileId(AuthKey);
+	TestTrue(TEXT("key profile id is a plain folder name"), Id.StartsWith(TEXT("k-")) && Id.Len() == 18 && !Id.Contains(TEXT("FAKE")));
+	TestEqual(TEXT("the same key, copied with spaces, has the same profile"), UCramwichGameInstance::KeyProfileId(TEXT(" ") + AuthKey + TEXT("\n")), Id);
+	TestTrue(TEXT("another key has another profile"), UCramwichGameInstance::KeyProfileId(AuthKey.Replace(TEXT("FAKE"), TEXT("FAKF"))) != Id);
+
+	FCwAISettings S;
+	TestFalse(TEXT("nothing set: no way to call Gemini"), S.HasKey());
+	S.AccessToken = TEXT("ya29.fake");
+	TestTrue(TEXT("a sign-in is enough"), S.HasKey());
+	TestTrue(TEXT("and it is used as a sign-in"), S.IsSignIn());
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCwAISettingsTest, "Cramwich.AI.Settings", CwTestFlags)
 bool FCwAISettingsTest::RunTest(const FString&)
 {
-	// Fake keys only. The pasted key wins over the settings file's key; the file still sets the model and address.
+	// Fake keys only. The settings file gives a developer's key, the model and the address.
 	const FString Dir = FPaths::ProjectSavedDir() / TEXT("Cramwich/Test/Settings");
-	const FString Saved = Dir / TEXT("GeminiKey.ini");
 	const FString Ini = Dir / TEXT("CramwichAI.ini");
-	const FString Pasted = TEXT("FAKE-PASTED-KEY-0000000000000000000000");
 	const FString FromIni = TEXT("FAKE-INI-KEY-1111111111111111111111111");
-	FFileHelper::SaveStringToFile(FString::Printf(TEXT("; comment\nApiKey=%s\n"), *Pasted), *Saved);
 	FFileHelper::SaveStringToFile(FString::Printf(TEXT("[Gemini]\nApiKey = \"%s\"\nModel=models/gemini-4-hydrogen\nBaseUrl=http://127.0.0.1:9//\n"), *FromIni), *Ini);
 
-	const FCwAISettings A = FCwQuizMaker::LoadSettingsFrom(Saved, { Ini }, true);
-	TestEqual(TEXT("pasted key reads back exactly"), A.ApiKey, Pasted);
-	TestEqual(TEXT("pasted key source"), A.KeySource, FString(TEXT("pasted in the game")));
+	const FCwAISettings A = FCwQuizMaker::LoadSettingsFrom({ Ini }, true);
+	TestEqual(TEXT("the file's key"), A.ApiKey, FromIni);
+	TestEqual(TEXT("file key source is its path in test settings"), A.KeySource, Ini);
 	TestEqual(TEXT("model from the file, models/ dropped"), A.Model, FString(TEXT("gemini-4-hydrogen")));
 	TestEqual(TEXT("address from the file, trailing slashes dropped"), A.BaseUrl, FString(TEXT("http://127.0.0.1:9")));
+	TestTrue(TEXT("a settings file never sets a sign-in"), A.AccessToken.IsEmpty());
 
-	IFileManager::Get().Delete(*Saved);
-	const FCwAISettings B = FCwQuizMaker::LoadSettingsFrom(Saved, { Ini }, true);
-	TestEqual(TEXT("no pasted key: the file's key"), B.ApiKey, FromIni);
-	TestEqual(TEXT("file key source is its path in test settings"), B.KeySource, Ini);
-
-	const FCwAISettings C = FCwQuizMaker::LoadSettingsFrom(Saved, { Dir / TEXT("missing.ini") }, true);
+	const FCwAISettings C = FCwQuizMaker::LoadSettingsFrom({ Dir / TEXT("missing.ini") }, true);
 	TestFalse(TEXT("no files: no key (and no environment in test settings)"), C.HasKey());
 	TestEqual(TEXT("default model"), C.Model, FString(TEXT("gemini-3.8-flash")));
 	IFileManager::Get().DeleteDirectory(*Dir, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCwGoogleCryptoTest, "Cramwich.Google.Crypto", CwTestFlags)
+bool FCwGoogleCryptoTest::RunTest(const FString&)
+{
+	// FIPS 180-4 examples, and one message that pads into a second block
+	TestEqual(TEXT("sha256 of nothing"), CwCrypto::Hex(CwCrypto::Sha256(FString())),
+		FString(TEXT("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")));
+	TestEqual(TEXT("sha256 abc"), CwCrypto::Hex(CwCrypto::Sha256(FString(TEXT("abc")))),
+		FString(TEXT("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")));
+	TestEqual(TEXT("sha256 of 56 bytes"), CwCrypto::Hex(CwCrypto::Sha256(FString(TEXT("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")))),
+		FString(TEXT("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1")));
+	TestEqual(TEXT("sha256 of UTF-8 text"), CwCrypto::Hex(CwCrypto::Sha256(FString(TEXT("caf\u00e9")))),
+		FString(TEXT("850f7dc43910ff890f8879c0ed26fe697c93a067ad93a7d50f466a7028a9bf4e")));
+	// RFC 7636, appendix B
+	TestEqual(TEXT("PKCE S256"), FCwGoogle::PkceChallenge(TEXT("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")),
+		FString(TEXT("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")));
+	const TArray<uint8> Bytes = { 0xfb, 0xff, 0x00, 0x7e };
+	const FString Url = CwCrypto::Base64Url(Bytes);
+	TestEqual(TEXT("base64url: - and _, no padding"), Url, FString(TEXT("-_8Afg")));
+	TArray<uint8> Back;
+	TestTrue(TEXT("base64url decodes without padding"), CwCrypto::Base64UrlDecode(Url, Back));
+	TestTrue(TEXT("and round-trips"), Back == Bytes);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCwGoogleParseTest, "Cramwich.Google.Parse", CwTestFlags)
+bool FCwGoogleParseTest::RunTest(const FString&)
+{
+	// Google's client file for a Desktop app (fake values)
+	FCwGoogleClient C;
+	FString Error;
+	TestTrue(TEXT("desktop client"), FCwGoogle::ParseClientJson(TEXT("{\"installed\":{\"client_id\":\"123-abc.apps.googleusercontent.com\",\"project_id\":\"cramwich\",")
+		TEXT("\"auth_uri\":\"https://accounts.google.com/o/oauth2/auth\",\"token_uri\":\"https://oauth2.googleapis.com/token\",\"client_secret\":\"FAKE-secret\",")
+		TEXT("\"redirect_uris\":[\"http://localhost\"]}}"), C, Error));
+	TestEqual(TEXT("client id"), C.ClientId, FString(TEXT("123-abc.apps.googleusercontent.com")));
+	TestEqual(TEXT("client secret"), C.ClientSecret, FString(TEXT("FAKE-secret")));
+	TestEqual(TEXT("auth address from the file"), C.AuthUrl, FString(TEXT("https://accounts.google.com/o/oauth2/auth")));
+	TestTrue(TEXT("default scopes reach Gemini"), FCwGoogle::CanUseGemini(C.Scopes));
+	FCwGoogleClient N;
+	TestTrue(TEXT("client with its own scopes"), FCwGoogle::ParseClientJson(TEXT("{\"installed\":{\"client_id\":\"x\"},")
+		TEXT("\"cramwich_scopes\":\" https://www.googleapis.com/auth/generative-language.retriever \"}"), N, Error));
+	TestEqual(TEXT("its scopes, with openid and email always asked for"), N.Scopes,
+		FString(TEXT("openid email https://www.googleapis.com/auth/generative-language.retriever")));
+	FCwGoogleClient W;
+	TestFalse(TEXT("a web client is refused"), FCwGoogle::ParseClientJson(TEXT("{\"web\":{\"client_id\":\"x\"}}"), W, Error));
+	TestTrue(TEXT("and says so"), Error.Contains(TEXT("Desktop app")));
+	TestFalse(TEXT("not JSON"), FCwGoogle::ParseClientJson(TEXT("client_id=x"), W, Error));
+
+	// the sign-in page's address carries everything Google needs, encoded
+	const FString Auth = FCwGoogle::MakeAuthUrl(C, TEXT("http://127.0.0.1:51234"), TEXT("st4te"), TEXT("ch-al_lenge"), TEXT("a@example.test"));
+	TestTrue(TEXT("starts at the auth address"), Auth.StartsWith(TEXT("https://accounts.google.com/o/oauth2/auth?")));
+	TestTrue(TEXT("redirect encoded"), Auth.Contains(TEXT("redirect_uri=http%3A%2F%2F127.0.0.1%3A51234")));
+	TestTrue(TEXT("S256"), Auth.Contains(TEXT("code_challenge=ch-al_lenge&code_challenge_method=S256")));
+	TestTrue(TEXT("offline"), Auth.Contains(TEXT("access_type=offline")));
+	TestTrue(TEXT("scopes, space encoded"), Auth.Contains(TEXT("scope=openid%20email%20profile%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform")));
+	TestTrue(TEXT("login hint"), Auth.Contains(TEXT("login_hint=a%40example.test")));
+	TestTrue(TEXT("state"), Auth.Contains(TEXT("state=st4te")));
+
+	// the browser coming back
+	FString Path;
+	TMap<FString, FString> Query;
+	TestTrue(TEXT("request line"), FCwGoogle::ParseRequestLine(TEXT("GET /?state=st4te&code=4%2F0Ab-c_d&scope=email+openid HTTP/1.1"), Path, Query));
+	TestEqual(TEXT("path"), Path, FString(TEXT("/")));
+	TestEqual(TEXT("code decoded"), Query.FindRef(TEXT("code")), FString(TEXT("4/0Ab-c_d")));
+	TestEqual(TEXT("plus is a space"), Query.FindRef(TEXT("scope")), FString(TEXT("email openid")));
+	TestFalse(TEXT("only GET"), FCwGoogle::ParseRequestLine(TEXT("POST / HTTP/1.1"), Path, Query));
+	TestTrue(TEXT("no query"), FCwGoogle::ParseRequestLine(TEXT("GET /favicon.ico HTTP/1.1"), Path, Query) && Path == TEXT("/favicon.ico") && Query.Num() == 0);
+
+	// token replies, and the id token's claims
+	const FString Claims = CwCrypto::Base64Url([] { FTCHARToUTF8 U(TEXT("{\"sub\":\"1234567890\",\"email\":\"a@example.test\",\"name\":\"Ana Cruz\"}")); return TArray<uint8>((const uint8*)U.Get(), U.Length()); }());
+	const FString IdToken = TEXT("eyJhbGciOiJSUzI1NiJ9.") + Claims + TEXT(".c2ln");
+	FCwGoogleTokens T;
+	FString Err, Desc;
+	TestTrue(TEXT("token reply"), FCwGoogle::ParseTokenReply(FString::Printf(TEXT("{\"access_token\":\"ya29.a\",\"expires_in\":3599,\"refresh_token\":\"1//r\",")
+		TEXT("\"scope\":\"openid https://www.googleapis.com/auth/cloud-platform\",\"token_type\":\"Bearer\",\"id_token\":\"%s\"}"), *IdToken), T, Err, Desc));
+	TestEqual(TEXT("refresh token"), T.RefreshToken, FString(TEXT("1//r")));
+	TestTrue(TEXT("expires in about an hour"), T.ExpiresAt - FPlatformTime::Seconds() > 3500.0);
+	FCwGoogleUser U;
+	TestTrue(TEXT("id token"), FCwGoogle::ParseIdToken(T.IdToken, U));
+	TestEqual(TEXT("sub"), U.Subject, FString(TEXT("1234567890")));
+	TestEqual(TEXT("email"), U.Email, FString(TEXT("a@example.test")));
+	TestEqual(TEXT("name"), U.Name, FString(TEXT("Ana Cruz")));
+	TestFalse(TEXT("an error reply"), FCwGoogle::ParseTokenReply(TEXT("{\"error\":\"invalid_grant\",\"error_description\":\"Token has been expired or revoked.\"}"), T, Err, Desc));
+	TestEqual(TEXT("its error"), Err, FString(TEXT("invalid_grant")));
+	TestFalse(TEXT("garbage"), FCwGoogle::ParseIdToken(TEXT("not-a-token"), U));
+
+	TestTrue(TEXT("cloud-platform reaches Gemini"), FCwGoogle::CanUseGemini(TEXT("openid https://www.googleapis.com/auth/cloud-platform email")));
+	TestTrue(TEXT("so does generative-language"), FCwGoogle::CanUseGemini(TEXT("https://www.googleapis.com/auth/generative-language.retriever")));
+	TestFalse(TEXT("email alone doesn't"), FCwGoogle::CanUseGemini(TEXT("openid email https://www.googleapis.com/auth/userinfo.email")));
+
+	const FString Id = FCwGoogle::ProfileIdFor(TEXT("1234567890"));
+	TestEqual(TEXT("profile id is stable"), Id, FCwGoogle::ProfileIdFor(TEXT("1234567890")));
+	TestTrue(TEXT("and differs per account"), Id != FCwGoogle::ProfileIdFor(TEXT("1234567891")));
+	TestTrue(TEXT("and is a plain folder name"), Id.StartsWith(TEXT("g-")) && Id.Len() == 18);
 	return true;
 }
 
