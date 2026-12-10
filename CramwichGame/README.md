@@ -10,7 +10,11 @@ Double-click **`Play Cramwich.command`**, or run:
 sh "Play Cramwich.command"
 ```
 
-Add `-fullscreen` for full screen. It needs Unreal Engine 5.8 in `/Users/Shared/Epic Games/UE_5.8` and Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`). The first launch compiles shaders and textures, so it takes a few minutes. Until it's done the title screen shows a blinking **PREPARING ASSETS** count, and materials can look flat and grey. Later launches start quickly.
+Add `-fullscreen` for full screen. It needs Unreal Engine 5.8 in `/Users/Shared/Epic Games/UE_5.8` and Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`). Build the code once after cloning (the command is under [Rebuilding](#rebuilding)): compiled files aren't kept in git.
+
+**On Windows** (not tested yet), double-click **`Play Cramwich.bat`**. It needs Unreal Engine 5.8 in `C:\Program Files\Epic Games\UE_5.8` (or set `UE_ROOT` to where it is) and Visual Studio with the "Game development with C++" workload. The first time, it builds the code before starting the game. The rebuild command on Windows is `"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" CramwichGameEditor Win64 Development -Project="%CD%\CramwichGame.uproject" -WaitMutex`. The self-test flags below work the same way: add them after `Play Cramwich.bat`.
+
+The first launch compiles shaders and textures, so it takes a few minutes. Until it's done the title screen shows a blinking **PREPARING ASSETS** count, and materials can look flat and grey. Later launches start quickly.
 
 | Control | Keyboard / mouse | Gamepad |
 |---|---|---|

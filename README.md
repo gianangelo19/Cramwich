@@ -43,35 +43,51 @@ On Google's free tier, Google may use what you upload to improve its products. L
 
 ## Run it
 
-You need:
-
-- a Mac (Windows hasn't been tested yet)
-- [Unreal Engine 5.8](https://www.unrealengine.com/), installed in `/Users/Shared/Epic Games/UE_5.8`
-- Xcode, with its Metal Toolchain: `xcodebuild -downloadComponent MetalToolchain`
-
-Get the code:
+The game runs through Unreal Engine 5.8, so you need it installed (free from the [Epic Games Launcher](https://www.unrealengine.com/)). Get the code first:
 
 ```bash
 git clone https://github.com/gianangelo19/Cramwich.git
 ```
 
+Compiled files aren't kept in the repository, so the code is built once after cloning, and again after pulling code changes. The first launch also compiles shaders, which takes a few minutes; the title screen shows **PREPARING ASSETS** until it's done.
+
+### On a Mac
+
+You need Unreal Engine 5.8 in `/Users/Shared/Epic Games/UE_5.8`, and Xcode with its Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
+
 ```bash
 cd Cramwich/CramwichGame
 ```
 
-Build it. Compiled files aren't kept in the repository, so do this once after cloning and again after pulling code changes:
+Build:
 
 ```bash
 "/Users/Shared/Epic Games/UE_5.8/Engine/Build/BatchFiles/Mac/Build.sh" CramwichGameEditor Mac Development -Project="$PWD/CramwichGame.uproject" -WaitMutex
 ```
 
-Play. Double-click `Play Cramwich.command`, or run:
+Play: double-click `Play Cramwich.command`, or run:
 
 ```bash
 sh "Play Cramwich.command"
 ```
 
-Add `-fullscreen` for full screen. The first launch compiles shaders, which takes a few minutes; the title screen shows **PREPARING ASSETS** until it's done.
+Add `-fullscreen` for full screen.
+
+### On Windows
+
+Windows support is new and **hasn't been tested yet**. If something breaks, please [open an issue](https://github.com/gianangelo19/Cramwich/issues).
+
+You need Unreal Engine 5.8 (it installs to `C:\Program Files\Epic Games\UE_5.8`), and Visual Studio with the **Game development with C++** workload, in the version Epic lists for Unreal Engine 5.8.
+
+Double-click **`Play Cramwich.bat`** in the `CramwichGame` folder. The first time, it builds the code, then starts the game. If Unreal is installed somewhere else, run it from Command Prompt in that folder after pointing `UE_ROOT` at Unreal, for example `set UE_ROOT=D:\Epic Games\UE_5.8` then `"Play Cramwich.bat"`. Add `-fullscreen` after it for full screen.
+
+After pulling code changes, rebuild from the `CramwichGame` folder:
+
+```bat
+"C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" CramwichGameEditor Win64 Development -Project="%CD%\CramwichGame.uproject" -WaitMutex
+```
+
+To share the game with people who don't have Unreal, open `CramwichGame.uproject` in the editor on the Windows PC and choose **Platforms > Windows > Package Project**. That makes a normal Windows game folder with an `.exe`.
 
 ### Controls
 
