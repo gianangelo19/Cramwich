@@ -243,7 +243,9 @@ def build_overlay():
 
 RETRO_HLSL = r"""
 // Cramwich retro filter: chunky pixels, outlines, posterised colour with ordered dither, scanlines, vignette.
-float2 res = PostProcessOutput_ViewportSize;
+// the view's size: only its shape matters below. PostProcessOutput_ViewportSize exists only in the post-process
+// pass, and the cook also compiles a variant without it, which fails the whole material in a packaged game.
+float2 res = View.ViewSizeAndInvSize.xy;
 float2 vp = GetViewportUV(Parameters);
 float lines = max(PixelLines, 60.0);
 float px = PixelLines < 1.0 ? 1.0 : max(res.y / lines, 1.0);   // 0 = no pixelation (lite mode)

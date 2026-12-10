@@ -13,7 +13,7 @@ pause
 exit /b 1
 
 :have_unreal
-if not exist "Content\Cramwich\Auth\GoogleClient.json" echo Note: Content\Cramwich\Auth\GoogleClient.json is missing, so this build can't sign in to Google. It still plays, with the sample questions.
+if not exist "Content\Cramwich\Auth\GoogleClient.json" echo Note: Content\Cramwich\Auth\GoogleClient.json is missing, so this build can't sign in to Google. Players can still paste their own Gemini key.
 call "%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun -project="%CD%\CramwichGame.uproject" -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory="%CD%\Packaged" -prereqs -nop4 -utf8output -unattended
 if errorlevel 1 goto failed
 echo.
