@@ -67,9 +67,11 @@ void ACramwichPlayerController::PlayerTick(float Dt)
 			EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_FaceButton_Left,
 			EKeys::Gamepad_Special_Right,
 		};
+		// the question screen holds the keyboard itself (it takes typed answers): its keys reach it there, not from here
+		const bool bQuizHasKeys = GM->GetState() == ECramwichState::Question && H && H->EnsureQuizFocus();
 		for (const FKey& K : MenuKeys)
 		{
-			if (Pressed(K) && H)
+			if (!bQuizHasKeys && Pressed(K) && H)
 			{
 				H->HandleMenuKey(K);
 			}

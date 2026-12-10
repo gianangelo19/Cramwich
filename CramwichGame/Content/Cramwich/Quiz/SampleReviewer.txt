@@ -1,0 +1,30 @@
+STACKS AND QUEUES: SAMPLE REVIEWER
+Built into Cramwich so the game has questions before you upload your own reviewer.
+
+1. Abstract data types
+An abstract data type describes what its operations do, not how the data is stored. Stacks and queues are both abstract data types, and both can be built from an array or a linked list.
+
+2. Stacks
+A stack is last in, first out (LIFO): the most recently added item is the first one removed.
+- Push adds an item to the top of the stack.
+- Pop removes the item on top.
+- Peek (also called top) reads the top item without removing it.
+Popping from an empty stack is called stack underflow. A call stack that grows past its limit causes a stack overflow.
+Typical uses: undo history, the browser back button, the call stack that tracks running functions so each can return to its caller, and checking balanced parentheses.
+
+3. Queues
+A queue is first in, first out (FIFO): the earliest added item is the first one removed.
+- Enqueue adds an item at the rear.
+- Dequeue removes the item at the front.
+Typical uses: printer jobs, customer service lines, task scheduling, and breadth-first search, which explores a graph level by level.
+
+4. Variations
+- A deque (double-ended queue) lets you add and remove items at both ends.
+- A priority queue always removes the item with the highest priority first. It is usually built with a binary heap.
+- A circular queue, or ring buffer, stores items in a fixed-size array whose rear wraps around to the start when it reaches the end.
+
+5. Cost
+Push, pop, enqueue and dequeue all take constant time, O(1). Searching for a value takes linear time, O(n), because you may have to look at every item.
+
+6. Searching graphs
+Breadth-first search uses a queue. Depth-first search uses a stack, or recursion, which uses the call stack.

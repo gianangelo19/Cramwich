@@ -25,3 +25,7 @@ __pycache__/
 # Blender auto-backups
 *.blend1
 *.blend2
+
+# The Gemini API key for the reviewer feature (copy Config/CramwichAI.example.ini); a key pasted in the game lives in Saved/
+CramwichGame/Config/CramwichAI.ini
+CramwichGame/CramwichAI.ini

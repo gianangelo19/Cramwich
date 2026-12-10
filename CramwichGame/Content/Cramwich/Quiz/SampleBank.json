@@ -1,0 +1,617 @@
+{
+  "version": 1,
+  "sample": true,
+  "title": "Stacks and Queues (sample)",
+  "subject": "Data structures",
+  "summary": "A short sample reviewer built into the game: stacks, queues and their variations.",
+  "source_file": "SampleReviewer.txt",
+  "source_type": "txt",
+  "created": "2026-12-08T00:00:00.000Z",
+  "quotes_checked": -1,
+  "quotes_found": -1,
+  "dropped": 0,
+  "topics": [
+    {
+      "name": "Abstract data types",
+      "facts": [],
+      "quotes": []
+    },
+    {
+      "name": "Stacks",
+      "facts": [],
+      "quotes": []
+    },
+    {
+      "name": "Queues",
+      "facts": [],
+      "quotes": []
+    },
+    {
+      "name": "Variations",
+      "facts": [],
+      "quotes": []
+    },
+    {
+      "name": "Cost",
+      "facts": [],
+      "quotes": []
+    },
+    {
+      "name": "Searching graphs",
+      "facts": [],
+      "quotes": []
+    }
+  ],
+  "questions": [
+    {
+      "topic": "Stacks",
+      "statement": "A stack removes the most recently added item first.",
+      "is_true": true,
+      "explanation": "A stack is last in, first out.",
+      "quote": "the most recently added item is the first one removed",
+      "format": "true_false",
+      "id": "s1"
+    },
+    {
+      "topic": "Queues",
+      "statement": "A queue follows last-in, first-out order.",
+      "is_true": false,
+      "explanation": "A queue is first in, first out: the earliest added item leaves first.",
+      "quote": "A queue is first in, first out (FIFO)",
+      "format": "true_false",
+      "id": "s2"
+    },
+    {
+      "topic": "Stacks",
+      "statement": "Peek reads the top item of a stack without removing it.",
+      "is_true": true,
+      "explanation": "Peek only looks; pop is what removes.",
+      "quote": "Peek (also called top) reads the top item without removing it.",
+      "format": "true_false",
+      "id": "s3"
+    },
+    {
+      "topic": "Searching graphs",
+      "statement": "Breadth-first search explores a graph using a stack.",
+      "is_true": false,
+      "explanation": "Breadth-first search uses a queue. Depth-first search is the one that uses a stack.",
+      "quote": "Breadth-first search uses a queue.",
+      "format": "true_false",
+      "id": "s4"
+    },
+    {
+      "topic": "Variations",
+      "statement": "A deque lets you add and remove items at both ends.",
+      "is_true": true,
+      "explanation": "Deque is short for double-ended queue.",
+      "quote": "A deque (double-ended queue) lets you add and remove items at both ends.",
+      "format": "true_false",
+      "id": "s5"
+    },
+    {
+      "topic": "Stacks",
+      "statement": "Popping from an empty stack is called a stack overflow.",
+      "is_true": false,
+      "explanation": "That's stack underflow. Overflow is a call stack growing past its limit.",
+      "quote": "Popping from an empty stack is called stack underflow.",
+      "format": "true_false",
+      "id": "s6"
+    },
+    {
+      "topic": "Queues",
+      "question": "Which operation adds an item at the rear of a queue?",
+      "choices": [
+        "Enqueue",
+        "Dequeue",
+        "Push",
+        "Peek"
+      ],
+      "correct_index": 0,
+      "explanation": "Enqueue adds at the rear; dequeue removes from the front.",
+      "quote": "Enqueue adds an item at the rear.",
+      "format": "multiple_choice",
+      "id": "s7"
+    },
+    {
+      "topic": "Variations",
+      "question": "What does a priority queue remove first?",
+      "choices": [
+        "The item with the highest priority",
+        "The oldest item",
+        "The newest item",
+        "A random item"
+      ],
+      "correct_index": 0,
+      "explanation": "Priority decides, not arrival order.",
+      "quote": "A priority queue always removes the item with the highest priority first.",
+      "format": "multiple_choice",
+      "id": "s8"
+    },
+    {
+      "topic": "Stacks",
+      "question": "Which of these is a typical use of a stack?",
+      "choices": [
+        "Undo history",
+        "A printer job line",
+        "Breadth-first search",
+        "A customer service line"
+      ],
+      "correct_index": 0,
+      "explanation": "Undo takes back the most recent action first, which is last in, first out.",
+      "quote": "Typical uses: undo history, the browser back button",
+      "format": "multiple_choice",
+      "id": "s9"
+    },
+    {
+      "topic": "Cost",
+      "question": "How long do push and pop take on a stack?",
+      "choices": [
+        "Constant time, O(1)",
+        "Linear time, O(n)",
+        "Logarithmic time, O(log n)",
+        "Quadratic time, O(n²)"
+      ],
+      "correct_index": 0,
+      "explanation": "They only touch the top item, however big the stack is.",
+      "quote": "Push, pop, enqueue and dequeue all take constant time, O(1).",
+      "format": "multiple_choice",
+      "id": "s10"
+    },
+    {
+      "topic": "Variations",
+      "question": "What is a priority queue usually built with?",
+      "choices": [
+        "A binary heap",
+        "Two stacks",
+        "A hash table",
+        "A circular queue"
+      ],
+      "correct_index": 0,
+      "explanation": "A binary heap keeps the highest-priority item easy to reach.",
+      "quote": "It is usually built with a binary heap.",
+      "format": "multiple_choice",
+      "id": "s11"
+    },
+    {
+      "topic": "Variations",
+      "question": "In a circular queue, what happens when the rear reaches the end of the array?",
+      "choices": [
+        "It wraps around to the start",
+        "The array doubles in size",
+        "The oldest item is deleted",
+        "It turns into a stack"
+      ],
+      "correct_index": 0,
+      "explanation": "That wrap-around is why it's also called a ring buffer.",
+      "quote": "whose rear wraps around to the start when it reaches the end",
+      "format": "multiple_choice",
+      "id": "s12"
+    },
+    {
+      "topic": "Stacks and queues",
+      "instruction": "Match each structure to the item it removes first.",
+      "pairs": [
+        {
+          "term": "Stack",
+          "match": "The newest item"
+        },
+        {
+          "term": "Queue",
+          "match": "The oldest item"
+        },
+        {
+          "term": "Priority queue",
+          "match": "The highest-priority item"
+        },
+        {
+          "term": "Deque",
+          "match": "An item from either end"
+        }
+      ],
+      "explanation": "LIFO, FIFO, by priority, and both ends.",
+      "quote": "A priority queue always removes the item with the highest priority first.",
+      "format": "matching",
+      "id": "s13"
+    },
+    {
+      "topic": "Operations",
+      "instruction": "Match each operation to what it does.",
+      "pairs": [
+        {
+          "term": "Push",
+          "match": "Adds an item to the top of a stack"
+        },
+        {
+          "term": "Pop",
+          "match": "Removes the top item of a stack"
+        },
+        {
+          "term": "Enqueue",
+          "match": "Adds an item at the rear of a queue"
+        },
+        {
+          "term": "Dequeue",
+          "match": "Removes the item at the front of a queue"
+        }
+      ],
+      "explanation": "Push and pop work on a stack's top; enqueue and dequeue work on a queue's two ends.",
+      "quote": "Dequeue removes the item at the front.",
+      "format": "matching",
+      "id": "s14"
+    },
+    {
+      "topic": "Uses",
+      "instruction": "Match each job to the structure that fits it.",
+      "pairs": [
+        {
+          "term": "Undo history",
+          "match": "Stack"
+        },
+        {
+          "term": "Printer jobs",
+          "match": "Queue"
+        },
+        {
+          "term": "Highest priority first",
+          "match": "Priority queue"
+        },
+        {
+          "term": "Fixed-size buffer",
+          "match": "Circular queue"
+        }
+      ],
+      "explanation": "Each job's removal order picks its structure.",
+      "quote": "Typical uses: printer jobs, customer service lines, task scheduling",
+      "format": "matching",
+      "id": "s15"
+    },
+    {
+      "topic": "Terms",
+      "instruction": "Match each term to its meaning.",
+      "pairs": [
+        {
+          "term": "Underflow",
+          "match": "Popping from an empty stack"
+        },
+        {
+          "term": "Peek",
+          "match": "Reading the top item without removing it"
+        },
+        {
+          "term": "LIFO",
+          "match": "Last in, first out"
+        },
+        {
+          "term": "FIFO",
+          "match": "First in, first out"
+        }
+      ],
+      "explanation": "These four come up in almost every stack and queue question.",
+      "quote": "Popping from an empty stack is called stack underflow.",
+      "format": "matching",
+      "id": "s16"
+    },
+    {
+      "topic": "Variations",
+      "instruction": "Match each name to what it describes.",
+      "pairs": [
+        {
+          "term": "Abstract data type",
+          "match": "Says what operations do, not how data is stored"
+        },
+        {
+          "term": "Ring buffer",
+          "match": "Another name for a circular queue"
+        },
+        {
+          "term": "Binary heap",
+          "match": "The usual way to build a priority queue"
+        },
+        {
+          "term": "Call stack",
+          "match": "Tracks running functions so each can return"
+        }
+      ],
+      "explanation": "All four appear in the reviewer's variations and basics.",
+      "quote": "A circular queue, or ring buffer, stores items in a fixed-size array",
+      "format": "matching",
+      "id": "s17"
+    },
+    {
+      "topic": "Stacks",
+      "question": "Which of these are stack operations?",
+      "options": [
+        {
+          "text": "Push",
+          "is_correct": true
+        },
+        {
+          "text": "Pop",
+          "is_correct": true
+        },
+        {
+          "text": "Peek",
+          "is_correct": true
+        },
+        {
+          "text": "Enqueue",
+          "is_correct": false
+        },
+        {
+          "text": "Dequeue",
+          "is_correct": false
+        },
+        {
+          "text": "Sort",
+          "is_correct": false
+        },
+        {
+          "text": "Merge",
+          "is_correct": false
+        },
+        {
+          "text": "Index lookup",
+          "is_correct": false
+        }
+      ],
+      "explanation": "Push, pop and peek all work on the top of a stack.",
+      "quote": "Push adds an item to the top of the stack.",
+      "format": "enumeration",
+      "id": "s18"
+    },
+    {
+      "topic": "Queues",
+      "question": "Which of these are typical uses of a queue?",
+      "options": [
+        {
+          "text": "Printer jobs",
+          "is_correct": true
+        },
+        {
+          "text": "Breadth-first search",
+          "is_correct": true
+        },
+        {
+          "text": "Customer service lines",
+          "is_correct": true
+        },
+        {
+          "text": "Task scheduling",
+          "is_correct": true
+        },
+        {
+          "text": "Undo history",
+          "is_correct": false
+        },
+        {
+          "text": "Browser back button",
+          "is_correct": false
+        },
+        {
+          "text": "Balanced parentheses",
+          "is_correct": false
+        },
+        {
+          "text": "Function call tracking",
+          "is_correct": false
+        }
+      ],
+      "explanation": "Each of these serves things in the order they arrived.",
+      "quote": "Typical uses: printer jobs, customer service lines, task scheduling, and breadth-first search",
+      "format": "enumeration",
+      "id": "s19"
+    },
+    {
+      "topic": "Stacks",
+      "question": "Which of these are typical uses of a stack?",
+      "options": [
+        {
+          "text": "Undo history",
+          "is_correct": true
+        },
+        {
+          "text": "Browser back button",
+          "is_correct": true
+        },
+        {
+          "text": "Function call tracking",
+          "is_correct": true
+        },
+        {
+          "text": "Balanced parentheses",
+          "is_correct": true
+        },
+        {
+          "text": "Printer jobs",
+          "is_correct": false
+        },
+        {
+          "text": "Breadth-first search",
+          "is_correct": false
+        },
+        {
+          "text": "Ticket lines",
+          "is_correct": false
+        },
+        {
+          "text": "Task scheduling",
+          "is_correct": false
+        }
+      ],
+      "explanation": "Each needs the most recent thing back first.",
+      "quote": "Typical uses: undo history, the browser back button, the call stack",
+      "format": "enumeration",
+      "id": "s20"
+    },
+    {
+      "topic": "Queues",
+      "question": "Which of these remove the oldest item first?",
+      "options": [
+        {
+          "text": "Queue",
+          "is_correct": true
+        },
+        {
+          "text": "Circular queue",
+          "is_correct": true
+        },
+        {
+          "text": "Stack",
+          "is_correct": false
+        },
+        {
+          "text": "Call stack",
+          "is_correct": false
+        },
+        {
+          "text": "Priority queue",
+          "is_correct": false
+        },
+        {
+          "text": "Undo history",
+          "is_correct": false
+        },
+        {
+          "text": "Browser back button",
+          "is_correct": false
+        },
+        {
+          "text": "Binary heap",
+          "is_correct": false
+        }
+      ],
+      "explanation": "Only first-in, first-out structures do; a priority queue goes by priority.",
+      "quote": "the earliest added item is the first one removed",
+      "format": "enumeration",
+      "id": "s21"
+    },
+    {
+      "topic": "Cost",
+      "question": "Which of these take constant time, O(1)?",
+      "options": [
+        {
+          "text": "Push",
+          "is_correct": true
+        },
+        {
+          "text": "Pop",
+          "is_correct": true
+        },
+        {
+          "text": "Enqueue",
+          "is_correct": true
+        },
+        {
+          "text": "Dequeue",
+          "is_correct": true
+        },
+        {
+          "text": "Searching for a value",
+          "is_correct": false
+        },
+        {
+          "text": "Sorting every item",
+          "is_correct": false
+        },
+        {
+          "text": "Printing every item",
+          "is_correct": false
+        },
+        {
+          "text": "Reversing the whole queue",
+          "is_correct": false
+        }
+      ],
+      "explanation": "The four basic operations touch one end only; the rest visit every item.",
+      "quote": "Push, pop, enqueue and dequeue all take constant time, O(1).",
+      "format": "enumeration",
+      "id": "s22"
+    },
+    {
+      "topic": "Stacks",
+      "question": "What is it called when you try to remove an item from an empty stack?",
+      "answer": "Underflow",
+      "accepted_answers": [
+        "Stack underflow"
+      ],
+      "explanation": "Overflow is the opposite problem: a call stack growing past its limit.",
+      "quote": "Popping from an empty stack is called stack underflow.",
+      "format": "identification",
+      "id": "s23"
+    },
+    {
+      "topic": "Queues",
+      "question": "What ordering rule does a queue follow?",
+      "answer": "FIFO",
+      "accepted_answers": [
+        "First in first out",
+        "First in, first out"
+      ],
+      "explanation": "The earliest added item leaves first.",
+      "quote": "A queue is first in, first out (FIFO)",
+      "format": "identification",
+      "id": "s24"
+    },
+    {
+      "topic": "Stacks",
+      "question": "Which stack operation reads the item on top without removing it?",
+      "answer": "Peek",
+      "accepted_answers": [],
+      "explanation": "Pop would remove it; peek only looks.",
+      "quote": "Peek (also called top) reads the top item without removing it.",
+      "format": "identification",
+      "id": "s25"
+    },
+    {
+      "topic": "Variations",
+      "question": "What structure lets you add or remove items at both its front and its rear?",
+      "answer": "Deque",
+      "accepted_answers": [
+        "Double-ended queue",
+        "Double ended queue"
+      ],
+      "explanation": "Deque is short for double-ended queue.",
+      "quote": "A deque (double-ended queue) lets you add and remove items at both ends.",
+      "format": "identification",
+      "id": "s26"
+    },
+    {
+      "topic": "Variations",
+      "question": "What tree-based structure is usually used to build a priority queue?",
+      "answer": "Binary heap",
+      "accepted_answers": [
+        "Heap"
+      ],
+      "explanation": "It keeps the highest-priority item at its root.",
+      "quote": "It is usually built with a binary heap.",
+      "format": "identification",
+      "id": "s27"
+    },
+    {
+      "topic": "Searching graphs",
+      "question": "Which graph search explores neighbours level by level, using a queue?",
+      "answer": "Breadth-first search",
+      "accepted_answers": [
+        "BFS",
+        "Breadth first search",
+        "Breadth-first"
+      ],
+      "explanation": "Depth-first search uses a stack instead.",
+      "quote": "breadth-first search, which explores a graph level by level",
+      "format": "identification",
+      "id": "s28"
+    },
+    {
+      "topic": "Stacks",
+      "question": "What keeps track of the functions a program is running, so each one can return to its caller?",
+      "answer": "Call stack",
+      "accepted_answers": [
+        "Execution stack"
+      ],
+      "explanation": "Each function call is pushed on, and popped off when it returns.",
+      "quote": "the call stack that tracks running functions so each can return to its caller",
+      "format": "identification",
+      "id": "s29"
+    }
+  ]
+}

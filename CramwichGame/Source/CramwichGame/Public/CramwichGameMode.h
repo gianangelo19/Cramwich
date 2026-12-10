@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "CramwichTypes.h"
+#include "CramwichQuiz.h"
 #include "CramwichGameMode.generated.h"
 
 class ACramwichCombat;
@@ -83,6 +84,22 @@ public:
 	bool IsLunchboxOffer() const { return bLunchboxOffer; }
 	float GetOfferShownTime() const { return OfferShownAt; }
 
+	// ---- questions: a picked card is earned by answering a question from the player's reviewer, in the format its
+	// rarity sets (Common true or false, Uncommon A-D, Rare matching, Epic enumeration, Legendary identification)
+	const FCwQuestion& GetQuiz() const { return Quiz; }
+	const FUpgradeOffer& GetQuizOffer() const { return QuizOffer; }
+	FCwAnswer& QuizInput() { return QuizAnswer; }
+	const FCwAnswer& GetQuizInput() const { return QuizAnswer; }
+	bool IsQuizAnswered() const { return bQuizAnswered; }
+	bool WasQuizCorrect() const { return bQuizCorrect; }
+	float GetQuizShownTime() const { return QuizShownAt; }
+	float GetQuizAnsweredTime() const { return QuizAnsweredAt; }
+	/** Every part of the answer is filled in (and the result is not showing yet). */
+	bool CanSubmitQuiz() const;
+	void SubmitQuiz();
+	/** After the result: the card is granted if the answer was right, then the run carries on. */
+	void FinishQuiz();
+
 	// ---- deli counter
 	void OpenShop();
 	void CloseShop();
@@ -126,9 +143,17 @@ public:
 	float TestTime = 0.f;
 	// -cramwichtour: a camera tour of the map's landmarks (screenshots, then quit)
 	bool bTourMode = false;
+	// -cramwichquiztest: the Reviewer panel and one question of each format, answered and photographed, then quit
+	bool bQuizTest = false;
 
 private:
 	void SetState(ECramwichState S);
+	/** Draws a question for the offer's rarity and shows it. False if the bank has none of that format. */
+	bool StartQuiz(const FUpgradeOffer& O);
+	void GrantOffer(const FUpgradeOffer& O);
+	/** The next pending level-up, or back to the run. */
+	void ContinueAfterOffer();
+	void TickQuizTest(float Dt);
 	void ReadMarkers();
 	void TickSpawning(float Dt);
 	void TickWorld(float Dt);
@@ -166,6 +191,17 @@ private:
 	float OfferShownAt = 0.f;
 	TArray<FCwShopItem> ShopItems;
 
+	FCwQuestion Quiz;
+	FCwAnswer QuizAnswer;
+	FUpgradeOffer QuizOffer;
+	bool bQuizAnswered = false;
+	bool bQuizCorrect = false;
+	float QuizShownAt = 0.f;
+	float QuizAnsweredAt = 0.f;
+	/** Topics of the last few questions, so the next one comes from somewhere else in the reviewer. */
+	TArray<FString> RecentTopics;
+	FRandomStream QuizRng;
+
 	TArray<FCwNotice> Notices;
 	FString Prompt;
 
@@ -193,5 +229,5 @@ private:
 	bool bDeathHandled = false;
 	FVector StartLoc = FVector::ZeroVector;
 	void TestShot(const FString& Name);
-	void TestPanel(int32 Panel);   // 0 none, 1 settings, 2 how to play
+	void TestPanel(int32 Panel);   // 0 none, 1 settings, 2 how to play, 3 reviewer
 };

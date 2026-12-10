@@ -10,6 +10,7 @@
 #include "CramwichLunchbox.h"
 #include "GameFramework/WorldSettings.h"
 #include "CramwichPlayerController.h"
+#include "SCramwichScreen.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
@@ -18,6 +19,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
@@ -44,6 +46,8 @@ void ACramwichGameMode::InitGame(const FString& MapName, const FString& Options,
 	bTestMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtest"));
 	bTourMode = FParse::Param(FCommandLine::Get(), TEXT("cramwichtour"));
 	bTestMode |= bTourMode;
+	bQuizTest = FParse::Param(FCommandLine::Get(), TEXT("cramwichquiztest")) && !bTestMode;
+	QuizRng.Initialize((int32)(FPlatformTime::Cycles() & 0x7fffffff));
 }
 
 ACramwichCharacter* ACramwichGameMode::GetPlayer() const
@@ -248,7 +252,7 @@ void ACramwichGameMode::SetState(ECramwichState S)
 {
 	State = S;
 	StateTime = 0.f;
-	const bool bPause = S == ECramwichState::LevelUp || S == ECramwichState::Shop || S == ECramwichState::Paused;
+	const bool bPause = S == ECramwichState::LevelUp || S == ECramwichState::Shop || S == ECramwichState::Paused || S == ECramwichState::Question;
 	UGameplayStatics::SetGamePaused(this, bPause);
 	if (ACramwichPlayerController* PC = Cast<ACramwichPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
@@ -367,6 +371,10 @@ void ACramwichGameMode::Tick(float Dt)
 	else if (bTestMode)
 	{
 		TickTest(RealDt);
+	}
+	else if (bQuizTest)
+	{
+		TickQuizTest(RealDt);
 	}
 	switch (State)
 	{
@@ -1052,18 +1060,38 @@ void ACramwichGameMode::ChooseOffer(int32 Index)
 	{
 		return;
 	}
+	if (!GetPlayer())
+	{
+		return;
+	}
+	const FUpgradeOffer O = Offers[Index];
+	if (StartQuiz(O))
+	{
+		return;
+	}
+	// no question of this format to ask (an empty bank): the card is simply granted
+	GrantOffer(O);
+	ContinueAfterOffer();
+}
+
+void ACramwichGameMode::GrantOffer(const FUpgradeOffer& O)
+{
 	ACramwichCharacter* P = GetPlayer();
 	if (!P)
 	{
 		return;
 	}
-	const FUpgradeOffer O = Offers[Index];
 	P->ApplyOffer(O);
 	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this)) GI->PlaySfx(TEXT("SFX_Select"), 0.8f, 0.f, 0.f);
 	const int32 NewLv = O.CurrentLevel + 1;
 	Notify(FString::Printf(TEXT("%s  LV %d"), *Cramwich::OfferName(O), NewLv), Cramwich::RarityColor(O.Rarity), false,
 		O.Kind == EUpgradeKind::Filling ? TEXT("+1 layer") : TEXT(""), 2.f);
-	if (P->PendingLevelUps > 0)
+}
+
+void ACramwichGameMode::ContinueAfterOffer()
+{
+	ACramwichCharacter* P = GetPlayer();
+	if (P && P->PendingLevelUps > 0)
 	{
 		P->PendingLevelUps--;
 		GenerateOffers(false);
@@ -1074,6 +1102,77 @@ void ACramwichGameMode::ChooseOffer(int32 Index)
 	{
 		SetState(ECramwichState::Playing);
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ questions
+
+bool ACramwichGameMode::StartQuiz(const FUpgradeOffer& O)
+{
+	UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+	if (!GI)
+	{
+		return false;
+	}
+	const EQuizFormat F = Cramwich::FormatForRarity(O.Rarity);
+	if (!GI->GetBank().Draw(F, RecentTopics, QuizRng, Quiz))
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] no %s question in the bank: card granted without one"), *Cramwich::FormatKey(F));
+		return false;
+	}
+	GI->SaveBank(); // keeps how often each question was asked
+	QuizAnswer.Reset(Quiz);
+	QuizOffer = O;
+	bQuizAnswered = false;
+	bQuizCorrect = false;
+	RecentTopics.Add(Quiz.Topic);
+	while (RecentTopics.Num() > 3)
+	{
+		RecentTopics.RemoveAt(0);
+	}
+	SetState(ECramwichState::Question);
+	QuizShownAt = RealTime();
+	GI->PlaySfx(TEXT("SFX_Chest"), 0.5f, 0.f, 0.f);
+	UE_LOG(LogTemp, Display, TEXT("[Cramwich] question %s (%s, %s) for %s"), *Quiz.Id, *Cramwich::FormatKey(F), *Quiz.Topic, *Cramwich::OfferName(O));
+	return true;
+}
+
+bool ACramwichGameMode::CanSubmitQuiz() const
+{
+	return State == ECramwichState::Question && !bQuizAnswered && Cramwich::IsAnswerComplete(Quiz, QuizAnswer);
+}
+
+void ACramwichGameMode::SubmitQuiz()
+{
+	if (!CanSubmitQuiz() || RealTime() - QuizShownAt < 0.3f)
+	{
+		return;
+	}
+	bQuizAnswered = true;
+	bQuizCorrect = Cramwich::IsAnswerCorrect(Quiz, QuizAnswer);
+	QuizAnsweredAt = RealTime();
+	QuizAnswer.ActiveTerm = QuizAnswer.ActiveMatch = -1;
+	if (UCramwichGameInstance* GI = UCramwichGameInstance::Get(this))
+	{
+		GI->PlaySfx(bQuizCorrect ? TEXT("SFX_LevelUp") : TEXT("SFX_Warning"), 0.8f, 0.f, 0.f);
+	}
+	UE_LOG(LogTemp, Display, TEXT("[Cramwich] question %s answered: %s"), *Quiz.Id, bQuizCorrect ? TEXT("right") : TEXT("wrong"));
+}
+
+void ACramwichGameMode::FinishQuiz()
+{
+	if (State != ECramwichState::Question || !bQuizAnswered || RealTime() - QuizAnsweredAt < 0.35f)
+	{
+		return;
+	}
+	if (bQuizCorrect)
+	{
+		GrantOffer(QuizOffer);
+	}
+	else
+	{
+		Notify(TEXT("NO TOPPING THIS TIME"), FLinearColor(0.96f, 0.36f, 0.3f), false, TEXT(""), 2.f);
+	}
+	ContinueAfterOffer();
 }
 
 void ACramwichGameMode::Reroll()
@@ -1098,16 +1197,7 @@ void ACramwichGameMode::SkipOffer()
 	// skipping is worth a little: a bite of bread and a couple of tips
 	P->Heal(P->Stats.MaxHP * 0.15f);
 	P->Tips += 3;
-	if (P->PendingLevelUps > 0)
-	{
-		P->PendingLevelUps--;
-		GenerateOffers(false);
-		SetState(ECramwichState::LevelUp);
-	}
-	else
-	{
-		SetState(ECramwichState::Playing);
-	}
+	ContinueAfterOffer();
 }
 
 // ------------------------------------------------------------------------------------------------ deli counter
@@ -1392,6 +1482,237 @@ void ACramwichGameMode::TickTour(float Dt)
 	}
 }
 
+// ------------------------------------------------------------------------------------------------ question self-test (-cramwichquiztest)
+
+void ACramwichGameMode::TickQuizTest(float Dt)
+{
+	// Opens the Reviewer panel, then asks one question of each format from the saved bank and answers it through the
+	// interface the way a player would: true/false with the arrow keys and Enter, A-D with a click, matching and
+	// enumeration with clicks and CHECK, identification by typing and Enter. True/false, matching and identification
+	// are answered right; A-D and enumeration wrong.
+	if (GetPendingCompiles() > 0)
+	{
+		return;
+	}
+	const float Prev = TestTime;
+	TestTime += Dt;
+	auto At = [&](float T) { return Prev < T && TestTime >= T; };
+	// With -cramwichaiini pointing at the mock server, the title screen part also pastes keys (K seconds more)
+	FString MockIni;
+	const bool bKeyTest = FParse::Value(FCommandLine::Get(), TEXT("cramwichaiini="), MockIni);
+	const float K = bKeyTest ? 4.5f : 0.f;
+	ACramwichCharacter* P = GetPlayer();
+	if (P && TestTime > 3.5f + K)
+	{
+		// nothing may interrupt the script: no death, no level-up of its own
+		P->HP = P->Stats.MaxHP;
+		P->XP = 0.f;
+		P->PendingLevelUps = 0;
+	}
+	ACramwichHUD* HUD = nullptr;
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		HUD = Cast<ACramwichHUD>(PC->GetHUD());
+	}
+	if (At(2.f)) TestPanel(3);
+	if (At(2.5f))
+	{
+		// without a key the panel offers to get one (GET KEY opens a browser, so the test only looks for it) and
+		// has no UPLOAD yet
+		UCramwichGameInstance* GI = UCramwichGameInstance::Get(this);
+		if (GI && HUD)
+		{
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest reviewer panel: key=%d getkey=%d paste=%d upload=%d remove=%d"), GI->HasApiKey() ? 1 : 0,
+				HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevPasteKey) ? 1 : 0,
+				HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0, HUD->TestHasItem((uint8)ECwItem::RevRemoveKey) ? 1 : 0);
+		}
+	}
+	if (At(3.f)) TestShot(TEXT("q0_reviewer"));
+	UCramwichGameInstance* KGI = UCramwichGameInstance::Get(this);
+	if (bKeyTest && KGI)
+	{
+		// not a key, then a key the mock rejects, then one it accepts, then REMOVE KEY by a click
+		const auto KeyLog = [KGI](const TCHAR* What)
+		{
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key %s: state=%d haskey=%d key=%s message='%s'"), What, (int32)KGI->GetKeyState(),
+				KGI->HasApiKey() ? 1 : 0, *KGI->GetMaskedKey(), *KGI->GetKeyMessage());
+		};
+		if (At(3.1f)) { KGI->RemoveApiKey(); KeyLog(TEXT("start")); } // the same start every run: no pasted key
+		if (At(3.2f)) { KGI->PasteApiKeyText(TEXT("this is not a key")); KeyLog(TEXT("not-a-key")); }
+		if (At(3.4f)) KGI->PasteApiKeyText(TEXT("bad-key-00000000000000000000000000000000"));
+		if (At(4.2f)) { KeyLog(TEXT("rejected")); TestShot(TEXT("q0a_key_rejected")); }
+		if (At(4.4f)) KGI->PasteApiKeyText(TEXT("AQ.FAKE-test_key0000000000000000000000000000000000000"));
+		if (At(5.2f))
+		{
+			KeyLog(TEXT("accepted"));
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key buttons: upload=%d remove=%d getkey=%d"), HUD && HUD->TestHasItem((uint8)ECwItem::RevUpload) ? 1 : 0,
+				HUD && HUD->TestHasItem((uint8)ECwItem::RevRemoveKey) ? 1 : 0, HUD && HUD->TestHasItem((uint8)ECwItem::RevGetKey) ? 1 : 0);
+			TestShot(TEXT("q0b_key_works"));
+		}
+		if (At(5.6f))
+		{
+			const bool bClicked = HUD && HUD->TestClickItem((uint8)ECwItem::RevRemoveKey);
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest key remove clicked=%d"), bClicked ? 1 : 0);
+		}
+		if (At(6.f)) KeyLog(TEXT("removed"));
+	}
+	if (At(3.2f + K)) TestPanel(0);
+	if (At(3.5f + K)) StartRun();
+
+	static const TCHAR* Keys[] = { TEXT("tf"), TEXT("mc"), TEXT("match"), TEXT("enum"), TEXT("ident") };
+	static int32 LevelBefore = 0;
+	const int32 Ketchup = (int32)ECondiment::Ketchup;
+	for (int32 F = 0; F < 5; ++F)
+	{
+		const float B = 5.f + K + F * 4.f;
+		const bool bWantRight = F % 2 == 0;
+		const EQuizFormat Fmt = (EQuizFormat)F;
+		if (At(B))
+		{
+			FUpgradeOffer O;
+			O.Kind = EUpgradeKind::Condiment;
+			O.Index = (uint8)Ketchup;
+			O.Rarity = (ERarity)F;
+			O.CurrentLevel = P ? P->CondimentLevel[Ketchup] : 0;
+			if (State != ECramwichState::Playing || !StartQuiz(O))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Cramwich] quiztest %s skipped: no question asked (state=%d)"), Keys[F], (int32)State);
+			}
+		}
+		if (State != ECramwichState::Question || Quiz.Format != Fmt)
+		{
+			continue;
+		}
+		if (At(B + 1.f)) TestShot(FString::Printf(TEXT("q%da_%s"), F + 1, Keys[F]));
+		auto Click = [&](ECwItem Item)
+		{
+			if (!HUD || !HUD->TestClickItem((uint8)Item))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[Cramwich] quiztest %s: item %d is not on screen"), Keys[F], (int32)Item);
+			}
+		};
+		if (Fmt == EQuizFormat::Matching && At(B + 1.3f))
+		{
+			Click(ECwItem::QTerm0); // waits for its meaning: the shot below shows it picked out
+		}
+		if (Fmt == EQuizFormat::Matching && At(B + 1.6f)) TestShot(FString::Printf(TEXT("q%da2_%s_picking"), F + 1, Keys[F]));
+		if (Fmt == EQuizFormat::Matching && At(B + 1.8f))
+		{
+			// both orders: term then meaning, and (for the second pair) meaning then term
+			for (int32 t = 0; t < Quiz.Terms.Num() && t < 4; ++t)
+			{
+				const ECwItem Term = (ECwItem)((int32)ECwItem::QTerm0 + t);
+				const ECwItem Meaning = (ECwItem)((int32)ECwItem::QMatch0 + Quiz.MatchKey[t]);
+				if (t == 1)
+				{
+					Click(Meaning);
+					Click(Term);
+				}
+				else
+				{
+					if (t > 0) Click(Term);
+					Click(Meaning);
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest match linked by clicks: complete=%d right=%d"),
+				Cramwich::IsAnswerComplete(Quiz, QuizAnswer) ? 1 : 0, Cramwich::IsAnswerCorrect(Quiz, QuizAnswer) ? 1 : 0);
+		}
+		if (Fmt != EQuizFormat::Matching && At(B + 1.3f))
+		{
+			if (Fmt == EQuizFormat::TrueFalse)
+			{
+				// the first arrow press shows the cursor on TRUE; Right moves it to FALSE
+				if (HUD)
+				{
+					HUD->TestKey(EKeys::Down);
+					const bool bTrue = bWantRight == Quiz.bAnswerTrue;
+					if (!bTrue) HUD->TestKey(EKeys::Right);
+				}
+			}
+			else if (Fmt == EQuizFormat::Enumeration)
+			{
+				FCwAnswer Plan;
+				Plan.Reset(Quiz);
+				Cramwich::FillAnswer(Quiz, Plan, bWantRight);
+				for (int32 k = 0; k < Plan.Picked.Num(); ++k)
+				{
+					if (Plan.Picked[k]) Click((ECwItem)((int32)ECwItem::QAns0 + k));
+				}
+				UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest enum ticked by clicks: complete=%d right=%d"),
+					Cramwich::IsAnswerComplete(Quiz, QuizAnswer) ? 1 : 0, Cramwich::IsAnswerCorrect(Quiz, QuizAnswer) ? 1 : 0);
+			}
+			else if (Fmt == EQuizFormat::Identification)
+			{
+				// typed the way a player types it: a click on the box, a slip, a backspace, then the answer
+				const bool bClicked = HUD && HUD->TestClickItem((uint8)ECwItem::QInput);
+				if (HUD)
+				{
+					HUD->TestType(TEXT("x"));
+					HUD->TestKey(EKeys::BackSpace);
+					HUD->TestType(bWantRight ? Quiz.Answer : FString(TEXT("not it")));
+				}
+				UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest ident typed '%s' (answer '%s', clicked=%d, focus=%d)"), *QuizAnswer.Typed, *Quiz.Answer,
+					bClicked ? 1 : 0, HUD && HUD->EnsureQuizFocus() ? 1 : 0);
+			}
+			else
+			{
+				Cramwich::FillAnswer(Quiz, QuizAnswer, bWantRight);
+			}
+		}
+		if (At(B + 2.f)) TestShot(FString::Printf(TEXT("q%db_%s_filled"), F + 1, Keys[F]));
+		if (At(B + 2.2f))
+		{
+			LevelBefore = P ? P->CondimentLevel[Ketchup] : 0;
+			FString How = TEXT("nothing");
+			if (HUD)
+			{
+				if (Fmt == EQuizFormat::Identification)
+				{
+					HUD->TestKey(EKeys::Enter);
+					How = TEXT("Enter");
+				}
+				else if (Fmt == EQuizFormat::TrueFalse)
+				{
+					HUD->TestKey(EKeys::Enter);
+					How = TEXT("Enter on the cursor");
+				}
+				else if (Fmt == EQuizFormat::MultipleChoice)
+				{
+					How = HUD->TestClickItem((uint8)((int32)ECwItem::QAns0 + QuizAnswer.Choice)) ? TEXT("a click on the answer") : TEXT("a missed click");
+				}
+				else
+				{
+					How = HUD->TestClickItem((uint8)ECwItem::QCheck) ? TEXT("a click on CHECK") : TEXT("a missed click");
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest %s submitted by %s: answered=%d"), Keys[F], *How, bQuizAnswered ? 1 : 0);
+			if (!bQuizAnswered)
+			{
+				SubmitQuiz(); // keeps the script going; the line above shows the interface path failed
+			}
+		}
+		if (At(B + 3.f)) TestShot(FString::Printf(TEXT("q%dc_%s_result"), F + 1, Keys[F]));
+		if (At(B + 3.6f))
+		{
+			const bool bCorrect = bQuizCorrect;
+			const bool bClicked = HUD && HUD->TestClickItem((uint8)ECwItem::QContinue);
+			const bool bLeft = State != ECramwichState::Question;
+			if (!bLeft)
+			{
+				FinishQuiz();
+			}
+			const int32 LevelAfter = P ? P->CondimentLevel[Ketchup] : 0;
+			UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest %s correct=%d granted=%d continue_by_click=%d"), Keys[F], bCorrect ? 1 : 0,
+				LevelAfter > LevelBefore ? 1 : 0, bClicked && bLeft ? 1 : 0);
+		}
+	}
+	if (At(26.f + K))
+	{
+		UE_LOG(LogTemp, Display, TEXT("[Cramwich] quiztest done"));
+		FPlatformMisc::RequestExit(false);
+	}
+}
+
 void ACramwichGameMode::TickTest(float Dt)
 {
 	// hold the script until every shader and texture is compiled, so screenshots show real materials
@@ -1426,6 +1747,18 @@ void ACramwichGameMode::TickTest(float Dt)
 	if (State == ECramwichState::LevelUp && !bWantCards && (bQuietShot || RealTime() - OfferShownAt > 0.3f))
 	{
 		ChooseOffer(0);
+	}
+	if (State == ECramwichState::Question)
+	{
+		if (!bQuizAnswered && RealTime() - QuizShownAt > 0.35f)
+		{
+			Cramwich::FillAnswer(Quiz, QuizAnswer, true);
+			SubmitQuiz();
+		}
+		else if (bQuizAnswered && RealTime() - QuizAnsweredAt > 0.4f)
+		{
+			FinishQuiz();
+		}
 	}
 	if (TestTime > 9.5f && TestTime < 14.f)
 	{

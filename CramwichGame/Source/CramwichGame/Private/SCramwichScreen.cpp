@@ -14,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Rendering/DrawElements.h"
+#include "HAL/PlatformApplicationMisc.h"
 
 // ------------------------------------------------------------------------------------------------ palette
 
@@ -59,6 +60,90 @@ namespace CwLay
 	inline float HowW(float VW) { return FMath::Min(1720.f, VW - 80.f); }
 	constexpr float HowY = (1080.f - HowH) * 0.5f;
 	constexpr float BackW = 300.f, BtnH = 64.f;
+	constexpr float TitleTop = 450.f, TitlePitch = 88.f;
+	// the question panel is as tall as its question needs (room for the verdict included), centred on screen
+	constexpr float QuizMaxW = 1320.f, QuizMinY = 60.f, QuizMaxBottom = 1048.f;
+	constexpr float QuizTextW = 880.f;      // a readable line for the explanation
+	constexpr float QuizExLines = 4;        // the most lines the explanation gets
+	constexpr float PrizeTile = 88.f;       // the prize picture beside CORRECT!
+	constexpr float VerdictH = 44.f;        // NOT QUITE, alone on its line
+	constexpr float RevW = 1400.f, RevH = 680.f;
+	constexpr float RevY = (1080.f - RevH) * 0.5f;
+}
+
+// Matching: each linked pair gets its own colour (and its number), kept apart from the right/wrong greens and reds
+namespace CwPair
+{
+	const FLinearColor Col[4] = { FLinearColor(1.f, 0.8f, 0.18f), FLinearColor(0.35f, 0.82f, 1.f), FLinearColor(1.f, 0.48f, 0.74f), FLinearColor(0.72f, 0.56f, 1.f) };
+}
+
+// Text measuring outside a paint pass: the question screen's hit boxes depend on how its prompt wraps
+static FSlateFontInfo CwFont(UCramwichGameInstance* GI, float S, float Size, bool bOutline, bool bText)
+{
+	const int32 Outline = bOutline ? FMath::Max(1, FMath::RoundToInt(Size * S / (bText ? 14.f : 11.f))) : 0;
+	return GI ? GI->Font(Size * S, Outline, bText) : FCoreStyle::GetDefaultFontStyle(bText ? "Regular" : "Bold", FMath::RoundToInt(Size * S));
+}
+
+static FVector2D CwMeasure(UCramwichGameInstance* GI, float S, const FString& T, float Size, bool bOutline, bool bText)
+{
+	const TSharedRef<FSlateFontMeasure> M = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
+	return M->Measure(T, CwFont(GI, S, Size, bOutline, bText)) / S;
+}
+
+static TArray<FString> CwWrap(UCramwichGameInstance* GI, float S, const FString& T, float Size, float MaxW, bool bText)
+{
+	TArray<FString> Lines, Words;
+	T.ParseIntoArrayWS(Words);
+	FString Cur;
+	for (const FString& Wd : Words)
+	{
+		const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd;
+		if (!Cur.IsEmpty() && CwMeasure(GI, S, Try, Size, !bText, bText).X > MaxW)
+		{
+			Lines.Add(Cur);
+			Cur = Wd;
+		}
+		else
+		{
+			Cur = Try;
+		}
+	}
+	if (!Cur.IsEmpty()) Lines.Add(Cur);
+	return Lines;
+}
+
+// True when most of the quote's words are already in the explanation, so showing both would say the same thing twice
+static bool QuoteRepeats(const FString& Quote, const FString& Explanation)
+{
+	auto Words = [](const FString& Str)
+	{
+		TSet<FString> Out;
+		FString Cur;
+		for (const TCHAR Ch : Str.ToLower() + TEXT(" "))
+		{
+			if (FChar::IsAlnum(Ch))
+			{
+				Cur.AppendChar(Ch);
+			}
+			else
+			{
+				if (Cur.Len() >= 4) Out.Add(Cur);
+				Cur.Reset();
+			}
+		}
+		return Out;
+	};
+	const TSet<FString> Q = Words(Quote), E = Words(Explanation);
+	if (Q.Num() == 0)
+	{
+		return true;
+	}
+	int32 Shared = 0;
+	for (const FString& Wd : Q)
+	{
+		Shared += E.Contains(Wd) ? 1 : 0;
+	}
+	return Shared * 10 >= Q.Num() * 6;
 }
 
 // In-game HUD: every group sits on its own plate, sized to what it holds, a fixed margin from the screen edge.
@@ -87,6 +172,22 @@ static float EaseBack(float T)
 	T = FMath::Clamp(T, 0.f, 1.f);
 	const float C1 = 1.70158f, C3 = C1 + 1.f;
 	return 1.f + C3 * FMath::Pow(T - 1.f, 3.f) + C1 * FMath::Pow(T - 1.f, 2.f);
+}
+
+// Reviewer buttons: what each says now, and the widest thing it can say (so a label change never moves the row)
+static const TCHAR* RevLabel(ECwItem Id, const UCramwichGameInstance* I, bool bWidest = false)
+{
+	const bool bBusy = I && I->IsMakingQuestions();
+	const bool bChecking = I && I->GetKeyState() == ECwKeyState::Checking;
+	switch (Id)
+	{
+	case ECwItem::RevUpload: return bBusy ? TEXT("CANCEL") : TEXT("UPLOAD");
+	case ECwItem::RevSample: return TEXT("USE SAMPLE");
+	case ECwItem::RevGetKey: return TEXT("GET KEY");
+	case ECwItem::RevPasteKey: return (bWidest || bChecking) ? TEXT("CHECKING...") : TEXT("PASTE KEY");
+	case ECwItem::RevRemoveKey: return TEXT("REMOVE KEY");
+	default: return TEXT("BACK");
+	}
 }
 
 // ------------------------------------------------------------------------------------------------ painter
@@ -121,8 +222,7 @@ struct SCramwichScreen::FPainter
 
 	FSlateFontInfo Font(float Size, bool bOutline = true, bool bText = false) const
 	{
-		const int32 Outline = bOutline ? FMath::Max(1, FMath::RoundToInt(Size * S / (bText ? 14.f : 11.f))) : 0;
-		return GI ? GI->Font(Size * S, Outline, bText) : FCoreStyle::GetDefaultFontStyle(bText ? "Regular" : "Bold", FMath::RoundToInt(Size * S));
+		return CwFont(GI, S, Size, bOutline, bText);
 	}
 
 	FVector2D Measure(const FString& T, float Size, bool bOutline = true, bool bText = false) const
@@ -137,6 +237,8 @@ struct SCramwichScreen::FPainter
 	void Draw(const FString& T, float X, float Y, float Size, const FLinearColor& C, float AlignX, bool bShadow, bool bOutline, bool bText)
 	{
 		if (T.IsEmpty() || C.A <= 0.001f) return;
+		// a dark outline round dark letters fills them in; dark text (on a coloured chip) stays crisp without one
+		if (bOutline && C.R * 0.3f + C.G * 0.59f + C.B * 0.11f < 0.2f) bOutline = false;
 		FSlateFontInfo F = Font(Size, bOutline, bText);
 		F.OutlineSettings.OutlineColor.A *= C.A; // fade the outline with the text, or a fading line turns to a dark smudge
 		const FVector2D Sz = Measure(T, Size, bOutline, bText);
@@ -152,7 +254,12 @@ struct SCramwichScreen::FPainter
 	float FitSize(const FString& T, float Size, float MaxW, bool bOutline, bool bText) const
 	{
 		const float W = Measure(T, Size, bOutline, bText).X;
-		return (MaxW > 0.f && W > MaxW) ? FMath::Max(8.f, Size * MaxW / W) : Size;
+		if (MaxW <= 0.f || W <= MaxW)
+		{
+			return Size;
+		}
+		// pixel fonts draw at whole sizes, which can round up past the measured width: floor it, with a little to spare
+		return FMath::Max(8.f, FMath::FloorToFloat(Size * MaxW / W * 0.97f * S) / S);
 	}
 
 	/** Display face. AlignX: 0 left, 0.5 centre, 1 right. Y is the top of the text. */
@@ -183,24 +290,83 @@ struct SCramwichScreen::FPainter
 	/** Breaks copy into lines no wider than MaxW (text face by default; display face is measured with its outline). */
 	TArray<FString> Wrap(const FString& T, float Size, float MaxW, bool bText = true) const
 	{
-		TArray<FString> Lines, Words;
-		T.ParseIntoArrayWS(Words);
-		FString Cur;
-		for (const FString& Wd : Words)
+		return CwWrap(GI, S, T, Size, MaxW, bText);
+	}
+
+	/** Text-face lines for T: steps the size down to MinSize to fit MaxLines, then cuts the rest off with "...". */
+	TArray<FString> FitLines(const FString& T, float Size, float MinSize, float MaxW, int32 MaxLines, float& OutSize) const
+	{
+		OutSize = Size;
+		TArray<FString> Lines = Wrap(T, OutSize, MaxW);
+		while (MaxLines > 0 && Lines.Num() > MaxLines && OutSize > MinSize)
 		{
-			const FString Try = Cur.IsEmpty() ? Wd : Cur + TEXT(" ") + Wd;
-			if (!Cur.IsEmpty() && Measure(Try, Size, !bText, bText).X > MaxW)
-			{
-				Lines.Add(Cur);
-				Cur = Wd;
-			}
-			else
-			{
-				Cur = Try;
-			}
+			OutSize -= 1.f;
+			Lines = Wrap(T, OutSize, MaxW);
 		}
-		if (!Cur.IsEmpty()) Lines.Add(Cur);
+		if (MaxLines > 0 && Lines.Num() > MaxLines)
+		{
+			Lines.SetNum(MaxLines);
+			Lines.Last() += TEXT("...");
+		}
 		return Lines;
+	}
+
+	/** A text-face block centred on CY, at most MaxLines tall (it shrinks a little, then cuts off). */
+	void ParaMid(const FString& T, float X, float CY, float Size, float MaxW, const FLinearColor& C, float AlignX, int32 MaxLines, float Leading = 1.5f)
+	{
+		// one slightly smaller line reads better than two
+		if (Measure(T, Size, false, true).X * 0.86f <= MaxW)
+		{
+			BodyFit(T, X, CapTop(CY, Size), Size, MaxW, C, AlignX);
+			return;
+		}
+		float S2 = Size;
+		const TArray<FString> Lines = FitLines(T, Size, Size * 0.7f, MaxW, MaxLines, S2);
+		const float LH = S2 * Leading;
+		const float Top = CY - (Lines.Num() - 1) * LH * 0.5f;
+		for (int32 i = 0; i < Lines.Num(); ++i)
+		{
+			BodyFit(Lines[i], X, CapTop(Top + i * LH, S2), S2, MaxW, C, AlignX);
+		}
+	}
+
+	/** A text-face block from Y down, at most MaxLines; returns the height used. */
+	float ParaClip(const FString& T, float X, float Y, float Size, float MaxW, const FLinearColor& C, int32 MaxLines, float Leading = 1.65f,
+		float AlignX = 0.f)
+	{
+		if (MaxLines <= 0 || T.IsEmpty()) return 0.f;
+		float S2 = Size;
+		const TArray<FString> Lines = FitLines(T, Size, Size * 0.8f, MaxW, MaxLines, S2);
+		const float LH = S2 * Leading;
+		for (int32 i = 0; i < Lines.Num(); ++i)
+		{
+			BodyFit(Lines[i], X, Y + i * LH, S2, MaxW, C, AlignX);
+		}
+		return Lines.Num() * LH;
+	}
+
+	/** An outline Gap units outside a box, T thick. */
+	void Ring(float X, float Y, float W, float H, float Gap, float T, const FLinearColor& C)
+	{
+		Box(X - Gap, Y - Gap, W + 2.f * Gap, T, C);
+		Box(X - Gap, Y + H + Gap - T, W + 2.f * Gap, T, C);
+		Box(X - Gap, Y - Gap + T, T, H + 2.f * Gap - 2.f * T, C);
+		Box(X + W + Gap - T, Y - Gap + T, T, H + 2.f * Gap - 2.f * T, C);
+	}
+
+	/** Right and wrong marks, drawn rather than typed (the pixel fonts have no tick or cross). */
+	void Tick(float CX, float CY, float Sz, const FLinearColor& C)
+	{
+		const float T = FMath::Max(3.f, Sz * 0.2f);
+		Line(FVector2D(CX - Sz * 0.5f, CY), FVector2D(CX - Sz * 0.12f, CY + Sz * 0.38f), C, T);
+		Line(FVector2D(CX - Sz * 0.12f, CY + Sz * 0.38f), FVector2D(CX + Sz * 0.5f, CY - Sz * 0.42f), C, T);
+	}
+
+	void Cross(float CX, float CY, float Sz, const FLinearColor& C)
+	{
+		const float T = FMath::Max(3.f, Sz * 0.2f), H = Sz * 0.42f;
+		Line(FVector2D(CX - H, CY - H), FVector2D(CX + H, CY + H), C, T);
+		Line(FVector2D(CX - H, CY + H), FVector2D(CX + H, CY - H), C, T);
 	}
 
 	/** A wrapped text-face paragraph; returns the height it used. Steps the size down a little past MaxLines. */
@@ -307,9 +473,56 @@ const FSlateBrush* SCramwichScreen::IconBrush(const FString& Name) const
 
 void SCramwichScreen::OnStateChanged()
 {
-	Sel = 0;
+	ACramwichGameMode* G = GM();
+	const bool bQuestion = G && G->GetState() == ECramwichState::Question;
+	// a question opens with nothing picked out, so no answer looks suggested
+	Sel = bQuestion ? INDEX_NONE : 0;
 	Panel = ECwPanel::None;
 	StateChangedAt = FPlatformTime::Seconds();
+	// the question screen takes the keyboard, so a typed answer reaches it; everywhere else keys go to the game
+	bWantsFocus = bQuestion;
+	if (FSlateApplication::IsInitialized())
+	{
+		if (bWantsFocus)
+		{
+			FSlateApplication::Get().SetKeyboardFocus(SharedThis(this), EFocusCause::SetDirectly);
+		}
+		else if (HasKeyboardFocus())
+		{
+			FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		}
+	}
+}
+
+bool SCramwichScreen::EnsureFocus()
+{
+	if (!bWantsFocus || !FSlateApplication::IsInitialized())
+	{
+		return false;
+	}
+	if (!HasKeyboardFocus())
+	{
+		FSlateApplication::Get().SetKeyboardFocus(SharedThis(this), EFocusCause::SetDirectly);
+	}
+	return HasKeyboardFocus();
+}
+
+FVector2D SCramwichScreen::VirtualToScreen(const FVector2D& V) const
+{
+	return FVector2D(GetCachedGeometry().LocalToAbsolute(FVector2f(V * Scale)));
+}
+
+bool SCramwichScreen::TestItemScreenPos(ECwItem Id, FVector2D& OutScreen) const
+{
+	TArray<FItem> Items;
+	BuildItems(Items);
+	const int32 i = ItemIndex(Items, Id);
+	if (i == INDEX_NONE)
+	{
+		return false;
+	}
+	OutScreen = VirtualToScreen(Items[i].Pos + Items[i].Size * 0.5);
+	return true;
 }
 
 bool SCramwichScreen::Project(const FVector& World, FVector2D& Out, bool& bBehind) const
@@ -372,14 +585,60 @@ void SCramwichScreen::BuildItems(TArray<FItem>& Out) const
 		Add(ECwItem::Back, CX - CwLay::BackW * 0.5f, CwLay::HowY + CwLay::HowH - 100.f, CwLay::BackW, CwLay::BtnH);
 		return;
 	}
+	if (Panel == ECwPanel::Reviewer)
+	{
+		// Only what this moment needs, the main action first. Making questions: CANCEL. No key: get one, then paste it.
+		// With a key: upload, and a way to forget a pasted key (or paste a new one). USE SAMPLE only when it changes something.
+		UCramwichGameInstance* RI = GI();
+		const bool bKey = RI && RI->HasApiKey();
+		const bool bSampleIn = RI && RI->GetBank().bSample && !RI->GetBank().IsEmpty();
+		TArray<ECwItem, TInlineAllocator<4>> Ids;
+		if (RI && RI->IsMakingQuestions())
+		{
+			Ids.Add(ECwItem::RevUpload);
+		}
+		else if (!bKey)
+		{
+			Ids.Add(ECwItem::RevGetKey);
+			Ids.Add(ECwItem::RevPasteKey);
+			if (!bSampleIn) Ids.Add(ECwItem::RevSample);
+		}
+		else
+		{
+			Ids.Add(ECwItem::RevUpload);
+			if (!bSampleIn) Ids.Add(ECwItem::RevSample);
+			Ids.Add(RI->IsKeyPasted() ? ECwItem::RevRemoveKey : ECwItem::RevPasteKey);
+		}
+		Ids.Add(ECwItem::Back);
+		// each button fits its label at full size (with PaintMenuButton's arrow gutter both sides); the row is centred
+		const float Gap = 20.f, MinW = 220.f, MaxRow = CwLay::RevW - 112.f;
+		const float Gutter = 18.f + CwMeasure(RI, Scale, TEXT("▶"), CwType::Head, true, false).X + 12.f;
+		TArray<float, TInlineAllocator<4>> Ws;
+		float Sum = 0.f;
+		for (const ECwItem Id : Ids)
+		{
+			Ws.Add(FMath::Max(MinW, CwMeasure(RI, Scale, RevLabel(Id, RI, true), CwType::Head, true, false).X + 2.f * Gutter));
+			Sum += Ws.Last();
+		}
+		const float Gaps = Gap * (Ids.Num() - 1);
+		const float K = Sum + Gaps > MaxRow ? (MaxRow - Gaps) / Sum : 1.f;
+		const float BY = CwLay::RevY + CwLay::RevH - 44.f - CwLay::BtnH;
+		float BX = CX - (Sum * K + Gaps) * 0.5f;
+		for (int32 b = 0; b < Ids.Num(); ++b)
+		{
+			Add(Ids[b], BX, BY, Ws[b] * K, CwLay::BtnH);
+			BX += Ws[b] * K + Gap;
+		}
+		return;
+	}
 	switch (G->GetState())
 	{
 	case ECramwichState::Title:
 	{
-		const ECwItem Ids[] = { ECwItem::Play, ECwItem::HowTo, ECwItem::Settings, ECwItem::Quit };
-		for (int32 i = 0; i < 4; ++i)
+		const ECwItem Ids[] = { ECwItem::Play, ECwItem::Reviewer, ECwItem::HowTo, ECwItem::Settings, ECwItem::Quit };
+		for (int32 i = 0; i < 5; ++i)
 		{
-			Add(Ids[i], CwLay::TitleX, 470.f + i * 88.f, 520.f, 72.f);
+			Add(Ids[i], CwLay::TitleX, CwLay::TitleTop + i * CwLay::TitlePitch, 520.f, 72.f);
 		}
 		break;
 	}
@@ -412,6 +671,26 @@ void SCramwichScreen::BuildItems(TArray<FItem>& Out) const
 		for (int32 i = 0; i < 4; ++i)
 		{
 			Add(Ids[i], CX - 640.f, 380.f + i * 84.f, 460.f, CwLay::BtnH);
+		}
+		break;
+	}
+	case ECramwichState::Question:
+	{
+		FQuizLayout L;
+		QuizLayout(L);
+		if (G->IsQuizAnswered())
+		{
+			Out.Add(L.Continue);
+		}
+		else
+		{
+			Out.Append(L.Answers);
+			// true/false and A-D answer on the click; the others are checked when the player says so
+			const EQuizFormat F = G->GetQuiz().Format;
+			if (F != EQuizFormat::TrueFalse && F != EQuizFormat::MultipleChoice)
+			{
+				Out.Add(L.Check);
+			}
 		}
 		break;
 	}
@@ -507,6 +786,11 @@ void SCramwichScreen::Activate(ECwItem Id)
 	{
 		return;
 	}
+	if (Id >= ECwItem::QAns0 && Id <= ECwItem::QContinue)
+	{
+		ActivateQuiz(Id);
+		return;
+	}
 	// ignore clicks in the first moment after a screen appears, so a held key doesn't pick by accident
 	if (FPlatformTime::Seconds() - StateChangedAt < 0.2)
 	{
@@ -516,6 +800,54 @@ void SCramwichScreen::Activate(ECwItem Id)
 	switch (Id)
 	{
 	case ECwItem::Play: G->StartRun(); break;
+	case ECwItem::Reviewer:
+		Click();
+		Panel = ECwPanel::Reviewer;
+		Sel = 0;
+		if (I) I->RefreshApiKey(); // a key added while the game was open counts
+		break;
+	case ECwItem::RevUpload:
+		if (I)
+		{
+			Click();
+			if (I->IsMakingQuestions())
+			{
+				I->CancelReviewer();
+			}
+			else
+			{
+				I->UploadReviewer(); // the system picker; the game waits for it
+			}
+		}
+		break;
+	case ECwItem::RevSample:
+		if (I && !I->IsMakingQuestions())
+		{
+			Click();
+			I->UseSampleBank();
+		}
+		break;
+	case ECwItem::RevGetKey:
+		if (I)
+		{
+			Click();
+			I->OpenGetKeyPage();
+		}
+		break;
+	case ECwItem::RevPasteKey:
+		if (I && !I->IsMakingQuestions() && I->GetKeyState() != ECwKeyState::Checking)
+		{
+			Click();
+			I->PasteApiKey();
+		}
+		break;
+	case ECwItem::RevRemoveKey:
+		if (I && !I->IsMakingQuestions())
+		{
+			Click();
+			I->RemoveApiKey();
+		}
+		break;
 	case ECwItem::HowTo: Click(); Panel = ECwPanel::HowTo; Sel = 0; break;
 	case ECwItem::Settings: Click(); Panel = ECwPanel::Settings; Sel = 0; break;
 	case ECwItem::Quit: G->QuitGame(); break;
@@ -559,12 +891,16 @@ bool SCramwichScreen::HandleKey(const FKey& K)
 	const bool bOk = K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom;
 	const bool bBack = K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::P || K == EKeys::Gamepad_Special_Right;
 	const ECramwichState St = G->GetState();
+	if (St == ECramwichState::Question && Panel == ECwPanel::None)
+	{
+		return HandleQuizKey(K);
+	}
 
 	if (Items.Num() > 0)
 	{
 		Sel = FMath::Clamp(Sel, 0, Items.Num() - 1);
 		const bool bAdjust = Items[Sel].bAdjust;
-		const bool bGrid = St == ECramwichState::LevelUp || St == ECramwichState::Shop;
+		const bool bGrid = St == ECramwichState::LevelUp || St == ECramwichState::Shop || Panel == ECwPanel::Reviewer;
 		if (bAdjust && (bLeft || bRight))
 		{
 			Adjust(Items[Sel].Id, bLeft ? -1 : 1);
@@ -653,6 +989,544 @@ FReply SCramwichScreen::OnMouseButtonDown(const FGeometry& MyGeometry, const FPo
 	return FReply::Handled();
 }
 
+// ------------------------------------------------------------------------------------------------ the question screen
+
+void SCramwichScreen::QuizLayout(FQuizLayout& L) const
+{
+	L = FQuizLayout();
+	ACramwichGameMode* G = GM();
+	if (!G)
+	{
+		return;
+	}
+	const FCwQuestion& Q = G->GetQuiz();
+	UCramwichGameInstance* I = GI();
+	auto Make = [](ECwItem Id, float X, float Y, float W, float H)
+	{
+		FItem It;
+		It.Id = Id;
+		It.Pos = FVector2D(X, Y);
+		It.Size = FVector2D(W, H);
+		return It;
+	};
+	auto Nth = [](ECwItem First, int32 N) { return (ECwItem)((int32)First + N); };
+	L.W = FMath::Min(CwLay::QuizMaxW, VW - 96.f);
+	L.X = (VW - L.W) * 0.5f;
+	L.Y = 0.f; // laid out from 0, then moved down once the height is known
+	const float IX = L.X + L.Pad, IW = L.W - 2.f * L.Pad, CX = L.X + L.W * 0.5f;
+
+	// the question itself: 30 units, stepping down to 22 to stay within four lines
+	const FString Prompt = Cramwich::ForDisplay(Q.Prompt);
+	L.PromptSize = 30.f;
+	L.PromptLines = CwWrap(I, Scale, Prompt, L.PromptSize, IW, true);
+	while (L.PromptLines.Num() > 4 && L.PromptSize > 22.f)
+	{
+		L.PromptSize -= 2.f;
+		L.PromptLines = CwWrap(I, Scale, Prompt, L.PromptSize, IW, true);
+	}
+	if (L.PromptLines.Num() > 4)
+	{
+		L.PromptLines.SetNum(4);
+		L.PromptLines.Last() += TEXT("...");
+	}
+	L.PromptLH = L.PromptSize * 1.45f;
+	L.PromptY = L.Y + 100.f;
+	L.AnswerY = L.PromptY + L.PromptLines.Num() * L.PromptLH + 26.f;
+
+	const float AY = L.AnswerY;
+	switch (Q.Format)
+	{
+	case EQuizFormat::TrueFalse:
+	{
+		const float BW = 380.f, BH = 112.f, Gap = 48.f;
+		L.Answers.Add(Make(ECwItem::QAns0, CX - BW - Gap * 0.5f, AY, BW, BH));
+		L.Answers.Add(Make(ECwItem::QAns1, CX + Gap * 0.5f, AY, BW, BH));
+		L.AnswerH = BH;
+		break;
+	}
+	case EQuizFormat::MultipleChoice:
+	{
+		const float GapX = 24.f, GapY = 20.f, CW = (IW - GapX) * 0.5f, CH = 104.f;
+		for (int32 k = 0; k < FMath::Min(4, Q.Choices.Num()); ++k)
+		{
+			L.Answers.Add(Make(Nth(ECwItem::QAns0, k), IX + (k % 2) * (CW + GapX), AY + (k / 2) * (CH + GapY), CW, CH));
+		}
+		L.AnswerH = 2.f * CH + GapY;
+		break;
+	}
+	case EQuizFormat::Matching:
+	{
+		// terms on the left, their meanings (shuffled) on the right, a row of instructions above
+		const int32 N = FMath::Min(4, Q.Terms.Num());
+		const float TW = 420.f, Gap = 120.f, MW = IW - TW - Gap, RH = 88.f, Pitch = 100.f, Top = AY + 44.f;
+		L.CountY = AY + 16.f;
+		for (int32 t = 0; t < N; ++t)
+		{
+			L.Answers.Add(Make(Nth(ECwItem::QTerm0, t), IX, Top + t * Pitch, TW, RH));
+		}
+		for (int32 m = 0; m < N; ++m)
+		{
+			L.Answers.Add(Make(Nth(ECwItem::QMatch0, m), IX + TW + Gap, Top + m * Pitch, MW, RH));
+		}
+		L.AnswerH = 44.f + N * Pitch - (Pitch - RH);
+		break;
+	}
+	case EQuizFormat::Enumeration:
+	{
+		const int32 N = FMath::Min(8, Q.Choices.Num());
+		const float GapX = 24.f, BW = (IW - GapX) * 0.5f, BH = 86.f, Pitch = 98.f, Top = AY + 44.f;
+		L.CountY = AY + 16.f;
+		for (int32 k = 0; k < N; ++k)
+		{
+			L.Answers.Add(Make(Nth(ECwItem::QAns0, k), IX + (k % 2) * (BW + GapX), Top + (k / 2) * Pitch, BW, BH));
+		}
+		L.AnswerH = 44.f + ((N + 1) / 2) * Pitch - (Pitch - BH);
+		break;
+	}
+	case EQuizFormat::Identification:
+	{
+		const float BW = FMath::Min(860.f, IW), BH = 92.f;
+		L.Answers.Add(Make(ECwItem::QInput, CX - BW * 0.5f, AY, BW, BH));
+		L.AnswerH = BH + 56.f; // room for the right answer under the box once it is checked
+		break;
+	}
+	default:
+		break;
+	}
+	L.ResultY = L.AnswerY + L.AnswerH + 26.f;
+
+	// The panel is only as tall as what it shows. Before the answer it ends under the answers (or under CHECK); once
+	// the answer is in it grows down to fit the verdict, the explanation and CONTINUE. Its top is placed for the
+	// tallest result, so the question and answers never move when it grows.
+	const bool bCheck = Q.Format != EQuizFormat::TrueFalse && Q.Format != EQuizFormat::MultipleChoice;
+	const float H0 = bCheck ? L.ResultY + CwLay::BtnH + L.Pad : L.AnswerY + L.AnswerH + L.Pad;
+	const float RW = FMath::Min(IW, CwLay::QuizTextW), LH = CwType::Body * 1.65f;
+	L.ExLines = FMath::Min((int32)CwLay::QuizExLines, CwWrap(I, Scale, Cramwich::ForDisplay(Q.Explanation), CwType::Body, RW, true).Num());
+	if (!Q.Quote.IsEmpty() && !QuoteRepeats(Q.Quote, Q.Explanation))
+	{
+		const int32 N = CwWrap(I, Scale, FString::Printf(TEXT("Your notes: \"%s\""), *Cramwich::ForDisplay(Q.Quote)), CwType::Body, RW, true).Num();
+		L.QuoteLines = N <= 2 ? N : 0; // a long quote is left out rather than squeezed
+	}
+	auto ResultH = [&](float VerdictH)
+	{
+		const float Text = L.ExLines * LH + (L.QuoteLines > 0 ? 6.f + L.QuoteLines * LH : 0.f);
+		return L.ResultY + VerdictH + 18.f + Text + 22.f + CwLay::BtnH + L.Pad;
+	};
+	const float MaxH = CwLay::QuizMaxBottom - CwLay::QuizMinY;
+	const float HTop = FMath::Min(ResultH(CwLay::PrizeTile), MaxH);
+	L.Y = FMath::Clamp((1080.f - HTop) * 0.5f, CwLay::QuizMinY, CwLay::QuizMaxBottom - HTop);
+	const bool bDone = G->IsQuizAnswered();
+	const float VerdictH = (bDone && G->WasQuizCorrect()) ? CwLay::PrizeTile : CwLay::VerdictH;
+	L.H0 = FMath::Min(H0, CwLay::QuizMaxBottom - L.Y);
+	L.H = bDone ? FMath::Min(ResultH(VerdictH), CwLay::QuizMaxBottom - L.Y) : L.H0;
+	L.TextY = L.ResultY + VerdictH + 18.f;
+	L.PromptY += L.Y;
+	L.AnswerY += L.Y;
+	L.CountY += L.Y;
+	L.ResultY += L.Y;
+	L.TextY += L.Y;
+	for (FItem& It : L.Answers)
+	{
+		It.Pos.Y += L.Y;
+	}
+	L.Check = Make(ECwItem::QCheck, CX - CwLay::BackW * 0.5f, L.Y + L.H0 - L.Pad - CwLay::BtnH, CwLay::BackW, CwLay::BtnH);
+	L.Continue = Make(ECwItem::QContinue, CX - CwLay::BackW * 0.5f, L.Y + L.H - L.Pad - CwLay::BtnH, CwLay::BackW, CwLay::BtnH);
+}
+
+int32 SCramwichScreen::ItemIndex(const TArray<FItem>& Items, ECwItem Id) const
+{
+	return Items.IndexOfByPredicate([Id](const FItem& It) { return It.Id == Id; });
+}
+
+int32 SCramwichScreen::SpatialStep(const TArray<FItem>& Items, int32 From, const FVector2D& Dir) const
+{
+	if (!Items.IsValidIndex(From))
+	{
+		return INDEX_NONE;
+	}
+	// the nearest item that way, preferring ones in line with this one
+	const FVector2D C0 = Items[From].Pos + Items[From].Size * 0.5;
+	int32 Best = INDEX_NONE;
+	double BestScore = TNumericLimits<double>::Max();
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		if (i == From)
+		{
+			continue;
+		}
+		const FVector2D D = Items[i].Pos + Items[i].Size * 0.5 - C0;
+		const double Along = D | Dir;
+		if (Along <= 1.0)
+		{
+			continue;
+		}
+		const double Across = FMath::Abs(D.X * Dir.Y - D.Y * Dir.X);
+		const double Score = Along + Across * 2.0;
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = i;
+		}
+	}
+	return Best;
+}
+
+bool SCramwichScreen::IsTyping() const
+{
+	ACramwichGameMode* G = GM();
+	return G && G->GetState() == ECramwichState::Question && G->GetQuiz().Format == EQuizFormat::Identification && !G->IsQuizAnswered();
+}
+
+void SCramwichScreen::TypeText(const FString& Text)
+{
+	ACramwichGameMode* G = GM();
+	if (!G || !IsTyping())
+	{
+		return;
+	}
+	FString& Typed = G->QuizInput().Typed;
+	// the pixel fonts draw plain ASCII only, so accents come off (the answer check ignores them anyway)
+	for (TCHAR C : Cramwich::FoldAccents(Text))
+	{
+		if (Typed.Len() >= 60)
+		{
+			break;
+		}
+		if (C == TEXT('\t') || C == TEXT('\n') || C == TEXT('\r'))
+		{
+			C = TEXT(' ');
+		}
+		if (C < 32 || C >= 127)
+		{
+			continue;
+		}
+		if (C == TEXT(' ') && (Typed.IsEmpty() || Typed.EndsWith(TEXT(" "))))
+		{
+			continue;
+		}
+		Typed.AppendChar(C);
+	}
+}
+
+void SCramwichScreen::DeleteTyped(int32 Mode)
+{
+	ACramwichGameMode* G = GM();
+	if (!G || !IsTyping())
+	{
+		return;
+	}
+	FString& Typed = G->QuizInput().Typed;
+	if (Mode == 2)
+	{
+		Typed.Reset();
+	}
+	else if (Mode == 1)
+	{
+		// the last word, and the space before it
+		Typed.TrimEndInline();
+		int32 Cut = Typed.Len();
+		while (Cut > 0 && Typed[Cut - 1] != TEXT(' '))
+		{
+			--Cut;
+		}
+		Typed = Typed.Left(Cut);
+	}
+	else if (!Typed.IsEmpty())
+	{
+		Typed = Typed.LeftChop(1);
+	}
+}
+
+void SCramwichScreen::ActivateQuiz(ECwItem Id, bool bFromKey)
+{
+	ACramwichGameMode* G = GM();
+	UCramwichGameInstance* I = GI();
+	if (!G || G->GetState() != ECramwichState::Question)
+	{
+		return;
+	}
+	if (FPlatformTime::Seconds() - StateChangedAt < 0.2)
+	{
+		return;
+	}
+	auto Sfx = [&](const TCHAR* Name, float Volume) { if (I) I->PlaySfx(Name, Volume, 0.f, 0.f); };
+	if (Id == ECwItem::QContinue)
+	{
+		G->FinishQuiz();
+		return;
+	}
+	if (G->IsQuizAnswered())
+	{
+		return;
+	}
+	const FCwQuestion& Q = G->GetQuiz();
+	FCwAnswer& A = G->QuizInput();
+	auto Submit = [&]()
+	{
+		G->SubmitQuiz();
+		if (G->IsQuizAnswered())
+		{
+			Sel = 0; // CONTINUE is all that is left
+		}
+	};
+	if (Id == ECwItem::QCheck)
+	{
+		if (G->CanSubmitQuiz())
+		{
+			Submit();
+		}
+		return;
+	}
+	if (Id == ECwItem::QInput)
+	{
+		return; // typing reaches the box wherever the cursor is
+	}
+	const int32 Ans = (int32)Id - (int32)ECwItem::QAns0;
+	switch (Q.Format)
+	{
+	case EQuizFormat::TrueFalse:
+	case EQuizFormat::MultipleChoice:
+		if (Id >= ECwItem::QAns0 && Id <= ECwItem::QAns7 && Ans < (Q.Format == EQuizFormat::TrueFalse ? 2 : Q.Choices.Num()))
+		{
+			A.Choice = Ans;
+			Submit();
+			if (!G->IsQuizAnswered())
+			{
+				A.Choice = -1; // too soon after the question appeared
+			}
+		}
+		break;
+	case EQuizFormat::Enumeration:
+		if (Id >= ECwItem::QAns0 && Id <= ECwItem::QAns7 && A.Picked.IsValidIndex(Ans))
+		{
+			A.Picked[Ans] = !A.Picked[Ans];
+			Sfx(TEXT("SFX_Select"), 0.5f);
+		}
+		break;
+	case EQuizFormat::Matching:
+	{
+		// a term and a meaning, picked in either order, make a pair; a meaning belongs to one term at a time
+		const int32 N = FMath::Min(A.MatchOf.Num(), Q.Matches.Num());
+		bool bLinked = false;
+		auto Link = [&](int32 T, int32 M)
+		{
+			for (int32& Other : A.MatchOf)
+			{
+				if (Other == M) Other = -1;
+			}
+			A.MatchOf[T] = M;
+			A.ActiveTerm = A.ActiveMatch = -1;
+			bLinked = true;
+			Sfx(TEXT("SFX_Select"), 0.6f);
+		};
+		if (Id >= ECwItem::QTerm0 && Id <= ECwItem::QTerm3)
+		{
+			const int32 T = (int32)Id - (int32)ECwItem::QTerm0;
+			if (T >= N) break;
+			if (A.ActiveMatch >= 0)
+			{
+				Link(T, A.ActiveMatch);
+			}
+			else
+			{
+				A.ActiveTerm = A.ActiveTerm == T ? -1 : T;
+				Sfx(TEXT("SFX_Hover"), 0.5f);
+			}
+		}
+		else if (Id >= ECwItem::QMatch0 && Id <= ECwItem::QMatch3)
+		{
+			const int32 M = (int32)Id - (int32)ECwItem::QMatch0;
+			if (M >= N) break;
+			if (A.ActiveTerm >= 0)
+			{
+				Link(A.ActiveTerm, M);
+			}
+			else if (A.ActiveMatch == M)
+			{
+				A.ActiveMatch = -1;
+			}
+			else if (const int32 PairedTerm = A.MatchOf.Find(M); PairedTerm != INDEX_NONE)
+			{
+				// taking a linked meaning apart: its term waits for a new one
+				A.MatchOf[PairedTerm] = -1;
+				A.ActiveTerm = PairedTerm;
+				Sfx(TEXT("SFX_Hover"), 0.5f);
+			}
+			else
+			{
+				A.ActiveMatch = M;
+				Sfx(TEXT("SFX_Hover"), 0.5f);
+			}
+		}
+		// with keys, the cursor moves on to the next term still on its own, then to CHECK
+		if (bLinked && bFromKey)
+		{
+			TArray<FItem> Items;
+			BuildItems(Items);
+			const int32 Free = A.MatchOf.Find(-1);
+			const int32 Next = ItemIndex(Items, Free != INDEX_NONE ? (ECwItem)((int32)ECwItem::QTerm0 + Free) : ECwItem::QCheck);
+			if (Next != INDEX_NONE) SetSel(Next);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+bool SCramwichScreen::HandleQuizKey(const FKey& K)
+{
+	ACramwichGameMode* G = GM();
+	if (!G)
+	{
+		return false;
+	}
+	FVector2D Dir = FVector2D::ZeroVector;
+	if (K == EKeys::Up || K == EKeys::W || K == EKeys::Gamepad_DPad_Up) Dir = FVector2D(0, -1);
+	if (K == EKeys::Down || K == EKeys::S || K == EKeys::Gamepad_DPad_Down) Dir = FVector2D(0, 1);
+	if (K == EKeys::Left || K == EKeys::A || K == EKeys::Gamepad_DPad_Left) Dir = FVector2D(-1, 0);
+	if (K == EKeys::Right || K == EKeys::D || K == EKeys::Gamepad_DPad_Right) Dir = FVector2D(1, 0);
+	const bool bOk = K == EKeys::Enter || K == EKeys::SpaceBar || K == EKeys::Gamepad_FaceButton_Bottom;
+	const bool bBack = K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::P || K == EKeys::Gamepad_Special_Right;
+	if (G->IsQuizAnswered())
+	{
+		if (bOk)
+		{
+			ActivateQuiz(ECwItem::QContinue, true);
+		}
+		return bOk || bBack || !Dir.IsZero();
+	}
+	TArray<FItem> Items;
+	BuildItems(Items);
+	if (!Dir.IsZero() && Items.Num() > 0)
+	{
+		if (!Items.IsValidIndex(Sel))
+		{
+			SetSel(0); // the first press shows the cursor
+		}
+		else if (const int32 Next = SpatialStep(Items, Sel, Dir); Next != INDEX_NONE)
+		{
+			SetSel(Next);
+		}
+		return true;
+	}
+	if (bOk)
+	{
+		if (Items.IsValidIndex(Sel))
+		{
+			ActivateQuiz(Items[Sel].Id, true);
+		}
+		else if (Items.Num() > 0)
+		{
+			SetSel(0);
+		}
+		return true;
+	}
+	if (bBack)
+	{
+		// there is no backing out of a question; Back only lets go of a half-made matching pair
+		FCwAnswer& A = G->QuizInput();
+		A.ActiveTerm = A.ActiveMatch = -1;
+		return true;
+	}
+	return false;
+}
+
+FReply SCramwichScreen::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+{
+	ACramwichGameMode* G = GM();
+	if (!G || G->GetState() != ECramwichState::Question)
+	{
+		return FReply::Unhandled();
+	}
+	const FKey K = InKeyEvent.GetKey();
+	if (IsTyping())
+	{
+		const FModifierKeysState& M = InKeyEvent.GetModifierKeys();
+		const bool bCmd = M.IsControlDown() || M.IsCommandDown();
+		if (K == EKeys::Enter)
+		{
+			ActivateQuiz(ECwItem::QCheck, true);
+			return FReply::Handled();
+		}
+		if (K == EKeys::BackSpace)
+		{
+			DeleteTyped(bCmd ? 2 : (M.IsAltDown() ? 1 : 0));
+			return FReply::Handled();
+		}
+		if (K == EKeys::V && bCmd)
+		{
+			FString Clip;
+			FPlatformApplicationMisc::ClipboardPaste(Clip);
+			TypeText(Clip);
+			return FReply::Handled();
+		}
+		if (K == EKeys::Up || K == EKeys::Down || K == EKeys::Tab || K == EKeys::Gamepad_DPad_Up || K == EKeys::Gamepad_DPad_Down)
+		{
+			TArray<FItem> Items;
+			BuildItems(Items);
+			const bool bOnCheck = Items.IsValidIndex(Sel) && Items[Sel].Id == ECwItem::QCheck;
+			const bool bToCheck = K == EKeys::Down || K == EKeys::Gamepad_DPad_Down || (K == EKeys::Tab && !bOnCheck);
+			if (const int32 Next = ItemIndex(Items, bToCheck ? ECwItem::QCheck : ECwItem::QInput); Next != INDEX_NONE)
+			{
+				SetSel(Next);
+			}
+			return FReply::Handled();
+		}
+		if (K == EKeys::Gamepad_FaceButton_Bottom)
+		{
+			TArray<FItem> Items;
+			BuildItems(Items);
+			if (Items.IsValidIndex(Sel))
+			{
+				ActivateQuiz(Items[Sel].Id, true);
+			}
+			return FReply::Handled();
+		}
+		if (K == EKeys::Escape || K == EKeys::Gamepad_FaceButton_Right || K == EKeys::Gamepad_Special_Right || K == EKeys::Left ||
+			K == EKeys::Right || K == EKeys::Delete || K == EKeys::Home || K == EKeys::End)
+		{
+			return FReply::Handled();
+		}
+		// letters, digits, space and punctuation come through OnKeyChar
+		return FReply::Unhandled();
+	}
+	return HandleKey(K) ? FReply::Handled() : FReply::Unhandled();
+}
+
+FReply SCramwichScreen::OnKeyChar(const FGeometry& MyGeometry, const FCharacterEvent& InCharacterEvent)
+{
+	if (!IsTyping())
+	{
+		return FReply::Unhandled();
+	}
+	const FModifierKeysState& M = InCharacterEvent.GetModifierKeys();
+	const TCHAR C = InCharacterEvent.GetCharacter();
+	if (!M.IsControlDown() && !M.IsCommandDown() && C >= 32 && C != 127)
+	{
+		TypeText(FString::Chr(C));
+	}
+	return FReply::Handled();
+}
+
+FNavigationReply SCramwichScreen::OnNavigation(const FGeometry& MyGeometry, const FNavigationEvent& InNavigationEvent)
+{
+	if (!bWantsFocus)
+	{
+		return SLeafWidget::OnNavigation(MyGeometry, InNavigationEvent);
+	}
+	// focus never leaves the question; a stick push moves its cursor like the d-pad
+	switch (InNavigationEvent.GetNavigationType())
+	{
+	case EUINavigation::Up: HandleQuizKey(EKeys::Gamepad_DPad_Up); break;
+	case EUINavigation::Down: HandleQuizKey(EKeys::Gamepad_DPad_Down); break;
+	case EUINavigation::Left: HandleQuizKey(EKeys::Gamepad_DPad_Left); break;
+	case EUINavigation::Right: HandleQuizKey(EKeys::Gamepad_DPad_Right); break;
+	default: break;
+	}
+	return FNavigationReply::Stop();
+}
+
 // ------------------------------------------------------------------------------------------------ paint
 
 int32 SCramwichScreen::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect,
@@ -692,12 +1566,17 @@ int32 SCramwichScreen::OnPaint(const FPaintArgs& Args, const FGeometry& Allotted
 		PaintHUD(P);
 		PaintPause(P);
 		break;
+	case ECramwichState::Question:
+		PaintHUD(P);
+		PaintQuestion(P);
+		break;
 	case ECramwichState::GameOver:
 		PaintGameOver(P);
 		break;
 	}
 	if (Panel == ECwPanel::Settings) PaintSettings(P);
 	if (Panel == ECwPanel::HowTo) PaintHowTo(P);
+	if (Panel == ECwPanel::Reviewer) PaintReviewer(P);
 	return P.Layer;
 }
 
@@ -750,13 +1629,40 @@ void SCramwichScreen::PaintTitle(FPainter& P) const
 
 		TArray<FItem> Items;
 		BuildItems(Items);
-		const TCHAR* Labels[] = { TEXT("PLAY"), TEXT("HOW TO PLAY"), TEXT("SETTINGS"), TEXT("QUIT") };
-		for (int32 i = 0; i < Items.Num(); ++i)
+		const TCHAR* Labels[] = { TEXT("PLAY"), TEXT("REVIEWER"), TEXT("HOW TO PLAY"), TEXT("SETTINGS"), TEXT("QUIT") };
+		for (int32 i = 0; i < Items.Num() && i < 5; ++i)
 		{
 			FItem It = Items[i];
 			const float D = EaseOut((T - 0.3f - i * 0.07f) / 0.35f);
 			It.Pos.X -= (1.f - D) * 600.f;
 			PaintMenuButton(P, It, Labels[i], i == Sel, CwType::Menu);
+		}
+		// what the questions come from: the player's reviewer, the sample, or one being made right now
+		if (UCramwichGameInstance* I = GI())
+		{
+			const float SCY = CwLay::TitleTop + 5.f * CwLay::TitlePitch + 26.f;
+			const float SA = FMath::Clamp((T - 0.75f) * 3.f, 0.f, 1.f);
+			FString Line;
+			FLinearColor C = CwCol::Cream;
+			if (I->IsMakingQuestions())
+			{
+				Line = FString::Printf(TEXT("Making questions from %s..."), *Cramwich::ForDisplay(I->GetMakerStatus().FileName));
+				C = CwCol::A(CwCol::Mustard, 0.75f + 0.25f * FMath::Sin(P.Now * 4.0));
+			}
+			else if (I->GetBank().IsEmpty())
+			{
+				Line = TEXT("No questions yet: open the Reviewer to add your notes.");
+				C = CwCol::Mustard;
+			}
+			else if (I->GetBank().bSample)
+			{
+				Line = TEXT("Studying the sample reviewer");
+			}
+			else
+			{
+				Line = FString::Printf(TEXT("Studying: %s"), *Cramwich::ForDisplay(I->GetBank().Title));
+			}
+			P.BodyFit(Line, CwLay::TitleX + 4.f, FPainter::CapTop(SCY, CwType::Body), CwType::Body, 760.f, CwCol::A(C, SA), 0.f, true);
 		}
 	}
 	const float FootCY = 1045.f;
@@ -1206,8 +2112,8 @@ void SCramwichScreen::PaintLevelUp(FPainter& P) const
 			}
 			P.Frame(X, Y, W, H, RC, FLinearColor(0.08f, 0.055f, 0.1f, 0.97f), bSelected ? 6.f : 4.f);
 			// rarity band
-			P.Box(X + 12.f, Y + 12.f, W - 24.f, 40.f, CwCol::A(RC, 0.9f));
-			P.Text(Cramwich::RarityName(O.Rarity), MX, FPainter::CapTop(Y + 32.f, CwType::Label), CwType::Label, CwCol::Ink, 0.5f, false);
+			P.Box(X + 12.f, Y + 12.f, W - 24.f, 46.f, CwCol::A(RC, 0.9f));
+			P.Text(Cramwich::RarityName(O.Rarity), MX, FPainter::CapTop(Y + 35.f, CwType::Head), CwType::Head, CwCol::Cream, 0.5f);
 			// icon on a little plate
 			const float IS = 132.f;
 			P.Box(MX - IS * 0.5f - 10.f, Y + 72.f, IS + 20.f, IS + 20.f, FLinearColor(0.16f, 0.11f, 0.2f, 1.f));
@@ -1573,6 +2479,7 @@ void SCramwichScreen::PaintHowTo(FPainter& P) const
 	const TCHAR* Rules[] = {
 		TEXT("Your toothpick slashes whatever gets close."),
 		TEXT("Crumbs are XP. Level up and pick a card."),
+		TEXT("Answer the card's question to keep it. Rarer cards ask harder ones."),
 		TEXT("Condiments boost your stats."),
 		TEXT("Jello pads launch you up onto the climbs."),
 		TEXT("One lunchbox turns up halfway to each boss."),
@@ -1629,5 +2536,531 @@ void SCramwichScreen::PaintHowTo(FPainter& P) const
 	for (int32 i = 0; i < Items.Num(); ++i)
 	{
 		PaintMenuButton(P, Items[i], TEXT("GOT IT"), true, CwType::Head);
+	}
+}
+
+// ---------------------------------------------------------------- the question after a card
+
+/** Text colour inside a quiz box of this look. */
+static FLinearColor QuizText(int32 Look)
+{
+	return Look == 6 ? CwCol::A(CwCol::Muted, 0.85f) : CwCol::Cream;
+}
+
+void SCramwichScreen::PaintQuizBox(FPainter& P, const FItem& It, int32 Look, bool bFocus) const
+{
+	const float X = It.Pos.X, Y = It.Pos.Y, W = It.Size.X, H = It.Size.Y;
+	FLinearColor Border = CwCol::Edge;
+	FLinearColor Fill(0.13f, 0.09f, 0.16f, 0.96f);
+	switch (Look)
+	{
+	case 1: Border = CwCol::Mustard; Fill = FLinearColor(0.22f, 0.13f, 0.08f, 0.96f); break;
+	case 2: Border = CwCol::Sky; Fill = FLinearColor(0.07f, 0.15f, 0.21f, 0.96f); break;
+	case 3: Border = CwCol::Lettuce; Fill = FLinearColor(0.1f, 0.21f, 0.08f, 0.96f); break;
+	case 4: Border = CwCol::Tomato; Fill = FLinearColor(0.25f, 0.07f, 0.06f, 0.96f); break;
+	case 5: Border = CwCol::Lettuce; Fill = CwCol::Panel; break;
+	case 6: Border = CwCol::A(CwCol::Edge, 0.6f); Fill = FLinearColor(0.09f, 0.06f, 0.11f, 0.9f); break;
+	default: break;
+	}
+	P.Frame(X, Y, W, H, Border, Fill, (Look == 0 || Look == 6) ? 3.f : 4.f);
+	if (bFocus)
+	{
+		// the keyboard / gamepad cursor: a bright ring outside the box, apart from what is picked (the box itself)
+		P.Ring(X, Y, W, H, 7.f, 4.f, CwCol::A(CwCol::Cream, 0.75f + 0.25f * FMath::Sin(P.Now * 6.0)));
+	}
+}
+
+void SCramwichScreen::PaintQuestion(FPainter& P) const
+{
+	ACramwichGameMode* G = GM();
+	const FCwQuestion& Q = G->GetQuiz();
+	const FCwAnswer& A = G->GetQuizInput();
+	const FUpgradeOffer& O = G->GetQuizOffer();
+	const bool bDone = G->IsQuizAnswered();
+	const bool bRight = G->WasQuizCorrect();
+	const float T = G->RealTime() - G->GetQuizShownTime();
+	const float TA = bDone ? G->RealTime() - G->GetQuizAnsweredTime() : 0.f;
+	const FLinearColor RC = Cramwich::RarityColor(O.Rarity);
+
+	FQuizLayout L;
+	QuizLayout(L);
+	TArray<FItem> Items;
+	BuildItems(Items);
+	const ECwItem FocusId = Items.IsValidIndex(Sel) ? Items[Sel].Id : ECwItem::None;
+	// it all slides up into place; the hit boxes are where it lands, and clicks wait until it has
+	const float DY = (1.f - EaseOut(T / 0.25f)) * 90.f;
+	auto Sh = [DY](FItem It) { It.Pos.Y += DY; return It; };
+	// it grows to fit the result once the answer is in (the answers above it stay put)
+	const float Grow = bDone ? EaseOut(TA / 0.22f) : 0.f;
+	const float X = L.X, Y = L.Y + DY, W = L.W, H = FMath::Lerp(L.H0, L.H, Grow), IW = W - 2.f * L.Pad, CX = X + W * 0.5f;
+	auto Mid = [](const FItem& It) { return It.Pos.Y + It.Size.Y * 0.5f; };
+	auto Mark = [&](const FItem& It, bool bOk)
+	{
+		const float MX = It.Pos.X + It.Size.X - 32.f, MY = Mid(It);
+		if (bOk) P.Tick(MX, MY, 22.f, CwCol::Lettuce);
+		else P.Cross(MX, MY, 22.f, CwCol::Tomato);
+	};
+
+	P.Box(0, 0, P.VW, 1080.f, FLinearColor(0.02f, 0.01f, 0.04f, 0.74f * EaseOut(T / 0.2f)));
+	P.Frame(X, Y, W, H, RC, FLinearColor(0.08f, 0.055f, 0.1f, 0.97f), 6.f);
+
+	// band, in the card's rarity colour: the kind of question on the left, what a right answer wins on the right.
+	// Then the question, which is what to read first.
+	const float BandY = Y + 18.f, BandH = 48.f, BandCY = BandY + BandH * 0.5f;
+	P.Box(X + 18.f, BandY, W - 36.f, BandH, CwCol::A(RC, 0.9f));
+	P.TextFit(Cramwich::FormatName(Q.Format), X + 36.f, FPainter::CapTop(BandCY, CwType::Head), CwType::Head, W * 0.45f, CwCol::Cream);
+	const float IconS = 36.f, IconX = X + W - 36.f - IconS;
+	P.Image(IconBrush(Cramwich::OfferIcon(O)), IconX, BandCY - IconS * 0.5f, IconS, IconS);
+	P.TextFit(TEXT("WIN  ") + Cramwich::OfferName(O), IconX - 12.f, FPainter::CapTop(BandCY, CwType::Head), CwType::Head, W * 0.4f, CwCol::Cream, 1.f);
+
+	for (int32 i = 0; i < L.PromptLines.Num(); ++i)
+	{
+		P.BodyFit(L.PromptLines[i], CX, L.PromptY + DY + i * L.PromptLH, L.PromptSize, IW, CwCol::Cream, 0.5f);
+	}
+
+	switch (Q.Format)
+	{
+	case EQuizFormat::TrueFalse:
+	{
+		const int32 RightK = Q.bAnswerTrue ? 0 : 1;
+		for (const FItem& It0 : L.Answers)
+		{
+			const FItem It = Sh(It0);
+			const int32 k = (int32)It.Id - (int32)ECwItem::QAns0;
+			int32 Look = A.Choice == k ? 1 : 0;
+			if (bDone) Look = k == RightK ? 3 : (k == A.Choice ? 4 : 6);
+			PaintQuizBox(P, It, Look, !bDone && It.Id == FocusId);
+			P.Text(k == 0 ? TEXT("TRUE") : TEXT("FALSE"), It.Pos.X + It.Size.X * 0.5f, FPainter::CapTop(Mid(It), CwType::Menu), CwType::Menu,
+				QuizText(Look), 0.5f);
+			if (Look == 3 || Look == 4) Mark(It, Look == 3);
+		}
+		break;
+	}
+	case EQuizFormat::MultipleChoice:
+	{
+		const int32 RightK = Q.Correct.Num() > 0 ? Q.Correct[0] : -1;
+		for (const FItem& It0 : L.Answers)
+		{
+			const FItem It = Sh(It0);
+			const int32 k = (int32)It.Id - (int32)ECwItem::QAns0;
+			if (!Q.Choices.IsValidIndex(k)) continue;
+			int32 Look = A.Choice == k ? 1 : 0;
+			if (bDone) Look = k == RightK ? 3 : (k == A.Choice ? 4 : 6);
+			const bool bFocus = !bDone && It.Id == FocusId;
+			PaintQuizBox(P, It, Look, bFocus);
+			// letter badge, then the choice (shrinking a little, up to three lines)
+			const float Bd = 52.f, BX = It.Pos.X + 18.f, BCY = Mid(It);
+			const bool bLit = Look == 1 || Look == 3 || Look == 4 || bFocus;
+			const FLinearColor BadgeC = Look == 3 ? CwCol::Lettuce : Look == 4 ? CwCol::Tomato : bLit ? CwCol::Mustard
+				: Look == 6 ? CwCol::A(CwCol::Edge, 0.6f) : CwCol::Edge;
+			P.Box(BX, BCY - Bd * 0.5f, Bd, Bd, BadgeC);
+			P.Text(FString::Chr(TEXT('A') + k), BX + Bd * 0.5f, FPainter::CapTop(BCY, CwType::Head), CwType::Head,
+				bLit ? CwCol::Ink : QuizText(Look), 0.5f, false);
+			const float TX = BX + Bd + 20.f, TW = It.Pos.X + It.Size.X - 60.f - TX;
+			P.ParaMid(Cramwich::ForDisplay(Q.Choices[k]), TX, BCY, 24.f, TW, QuizText(Look), 0.f, 3);
+			if (Look == 3 || Look == 4) Mark(It, Look == 3);
+		}
+		break;
+	}
+	case EQuizFormat::Matching:
+	{
+		const int32 N = FMath::Min(L.Answers.Num() / 2, FMath::Min(Q.Terms.Num(), Q.Matches.Num()));
+		auto TermIt = [&](int32 t) { return Sh(L.Answers[t]); };
+		auto MeanIt = [&](int32 m) { return Sh(L.Answers[N + m]); };
+		auto Key = [&](int32 t) { return Q.MatchKey.IsValidIndex(t) ? Q.MatchKey[t] : -1; };
+		auto Linked = [&](int32 t) { return A.MatchOf.IsValidIndex(t) ? A.MatchOf[t] : -1; };
+		FString Row = TEXT("Pick a term, then the meaning that goes with it.");
+		if (bDone)
+		{
+			int32 Ok = 0;
+			for (int32 t = 0; t < N; ++t) Ok += Linked(t) == Key(t) ? 1 : 0;
+			Row = FString::Printf(TEXT("%d of %d pairs right"), Ok, N);
+		}
+		P.BodyFit(Row, CX, FPainter::CapTop(L.CountY + DY, CwType::Body), CwType::Body, IW, CwCol::Muted, 0.5f);
+		// the links go under the boxes: each pair in its own colour, then right (green) and wrong (red) once checked
+		auto From = [&](int32 t) { const FItem It = TermIt(t); return FVector2D(It.Pos.X + It.Size.X, Mid(It)); };
+		auto To = [&](int32 m) { const FItem It = MeanIt(m); return FVector2D(It.Pos.X, Mid(It)); };
+		for (int32 t = 0; t < N; ++t)
+		{
+			const int32 m = Linked(t), k = Key(t);
+			if (bDone)
+			{
+				if (m >= 0 && m < N && m != k) P.Line(From(t), To(m), CwCol::A(CwCol::Tomato, 0.55f), 4.f);
+				if (k >= 0 && k < N) P.Line(From(t), To(k), CwCol::Lettuce, 5.f);
+			}
+			else if (m >= 0 && m < N)
+			{
+				P.Line(From(t), To(m), CwPair::Col[t], 5.f);
+			}
+		}
+		const float Bd = 44.f;
+		for (int32 t = 0; t < N; ++t)
+		{
+			const FItem It = TermIt(t);
+			int32 Look = A.ActiveTerm == t ? 2 : 0;
+			if (bDone) Look = Linked(t) == Key(t) ? 3 : 4;
+			PaintQuizBox(P, It, Look, !bDone && It.Id == FocusId);
+			const float BX = It.Pos.X + 18.f, BCY = Mid(It);
+			P.Box(BX, BCY - Bd * 0.5f, Bd, Bd, CwPair::Col[t]);
+			P.Text(FString::FromInt(t + 1), BX + Bd * 0.5f, FPainter::CapTop(BCY, CwType::Head), CwType::Head, CwCol::Ink, 0.5f, false);
+			const float TX = BX + Bd + 16.f;
+			P.ParaMid(Cramwich::ForDisplay(Q.Terms[t]), TX, BCY, 22.f, It.Pos.X + It.Size.X - 56.f - TX, CwCol::Cream, 0.f, 2);
+			if (bDone) Mark(It, Look == 3);
+		}
+		for (int32 m = 0; m < N; ++m)
+		{
+			const FItem It = MeanIt(m);
+			const int32 PairedTerm = A.MatchOf.Find(m);
+			int32 Look = A.ActiveMatch == m ? 2 : 0;
+			if (bDone) Look = (PairedTerm != INDEX_NONE && Key(PairedTerm) == m) ? 3 : 4;
+			PaintQuizBox(P, It, Look, !bDone && It.Id == FocusId);
+			// the slot shows which term this meaning is paired with
+			const float BX = It.Pos.X + 18.f, BCY = Mid(It);
+			if (PairedTerm != INDEX_NONE && PairedTerm < 4)
+			{
+				P.Box(BX, BCY - Bd * 0.5f, Bd, Bd, CwPair::Col[PairedTerm]);
+				P.Text(FString::FromInt(PairedTerm + 1), BX + Bd * 0.5f, FPainter::CapTop(BCY, CwType::Head), CwType::Head, CwCol::Ink, 0.5f, false);
+			}
+			else
+			{
+				P.Box(BX, BCY - Bd * 0.5f, Bd, Bd, Look == 2 ? CwCol::Sky : CwCol::Edge);
+				P.Box(BX + 4.f, BCY - Bd * 0.5f + 4.f, Bd - 8.f, Bd - 8.f, FLinearColor(0.06f, 0.04f, 0.08f, 1.f));
+			}
+			const float TX = BX + Bd + 16.f;
+			P.ParaMid(Cramwich::ForDisplay(Q.Matches[m]), TX, BCY, 20.f, It.Pos.X + It.Size.X - 24.f - TX, CwCol::Cream, 0.f, 2, 1.45f);
+		}
+		break;
+	}
+	case EQuizFormat::Enumeration:
+	{
+		const int32 Need = Cramwich::PickCount(Q);
+		int32 Have = 0;
+		for (const bool b : A.Picked) Have += b ? 1 : 0;
+		// PICK N, and how many are ticked so far
+		const FString PickT = FString::Printf(TEXT("PICK %d"), Need);
+		const FString CountT = FString::Printf(TEXT("%d / %d"), Have, Need);
+		const FLinearColor CC = bDone ? CwCol::Muted : Have < Need ? CwCol::Mustard : Have == Need ? CwCol::Lettuce : CwCol::Tomato;
+		const float PW = P.Measure(PickT, CwType::Head).X, CW = P.Measure(CountT, CwType::Head).X, Gap = 36.f;
+		const float GX = CX - (PW + Gap + CW) * 0.5f, RowCY = L.CountY + DY;
+		P.Text(PickT, GX, FPainter::CapTop(RowCY, CwType::Head), CwType::Head, CwCol::Cream);
+		P.Text(CountT, GX + PW + Gap, FPainter::CapTop(RowCY, CwType::Head), CwType::Head, CC);
+		for (const FItem& It0 : L.Answers)
+		{
+			const FItem It = Sh(It0);
+			const int32 k = (int32)It.Id - (int32)ECwItem::QAns0;
+			if (!Q.Choices.IsValidIndex(k)) continue;
+			const bool bPick = A.Picked.IsValidIndex(k) && A.Picked[k];
+			const bool bKey = Q.Correct.Contains(k);
+			int32 Look = bPick ? 1 : 0;
+			if (bDone) Look = bPick ? (bKey ? 3 : 4) : (bKey ? 5 : 6);
+			PaintQuizBox(P, It, Look, !bDone && It.Id == FocusId);
+			// a tick box: filled when picked; once checked, a cross for a wrong pick and a faint tick for a missed one
+			const float Bx = 34.f, BX = It.Pos.X + 20.f, BCY = Mid(It);
+			const FLinearColor Ring = Look == 1 ? CwCol::Mustard : (Look == 3 || Look == 5) ? CwCol::Lettuce : Look == 4 ? CwCol::Tomato
+				: Look == 6 ? CwCol::A(CwCol::Edge, 0.6f) : CwCol::Soft;
+			P.Box(BX, BCY - Bx * 0.5f, Bx, Bx, Ring);
+			P.Box(BX + 4.f, BCY - Bx * 0.5f + 4.f, Bx - 8.f, Bx - 8.f, bPick ? Ring : FLinearColor(0.06f, 0.04f, 0.08f, 1.f));
+			if (Look == 4) P.Cross(BX + Bx * 0.5f, BCY, 16.f, CwCol::Ink);
+			else if (bPick) P.Tick(BX + Bx * 0.5f, BCY, 18.f, CwCol::Ink);
+			else if (Look == 5) P.Tick(BX + Bx * 0.5f, BCY, 18.f, CwCol::A(CwCol::Lettuce, 0.8f));
+			const float TX = BX + Bx + 20.f;
+			P.ParaMid(Cramwich::ForDisplay(Q.Choices[k]), TX, BCY, 20.f, It.Pos.X + It.Size.X - 24.f - TX, QuizText(Look), 0.f, 2, 1.45f);
+		}
+		break;
+	}
+	case EQuizFormat::Identification:
+	{
+		if (L.Answers.Num() == 0) break;
+		// only the box and a caret: no hints of any kind
+		const FItem It = Sh(L.Answers[0]);
+		const int32 Look = bDone ? (bRight ? 3 : 4) : 2;
+		PaintQuizBox(P, It, Look, false);
+		const float Sz = 30.f, TX = It.Pos.X + 28.f, MaxW = It.Size.X - 56.f - (bDone ? 44.f : 12.f), BCY = Mid(It);
+		FString Shown = A.Typed;
+		if (P.Measure(Shown, Sz, false, true).X > MaxW)
+		{
+			// a long answer shows its end, where the typing is
+			while (!Shown.IsEmpty() && P.Measure(TEXT("...") + Shown, Sz, false, true).X > MaxW) Shown = Shown.RightChop(1);
+			Shown = TEXT("...") + Shown;
+		}
+		P.Body(Shown, TX, FPainter::CapTop(BCY, Sz), Sz, CwCol::Cream);
+		if (!bDone && FMath::Fmod(P.Now, 1.0) < 0.6)
+		{
+			const float CaretX = TX + (Shown.IsEmpty() ? 0.f : P.Measure(Shown, Sz, false, true).X + 4.f);
+			P.Box(CaretX, BCY - Sz * 0.6f, 4.f, Sz * 1.2f, CwCol::Sky);
+		}
+		if (bDone)
+		{
+			Mark(It, bRight);
+			// the answer as written, whenever what was typed differs from it
+			if (Cramwich::NormalizeAnswer(A.Typed) != Cramwich::NormalizeAnswer(Q.Answer))
+			{
+				const FString Ans = Cramwich::ForDisplay(Q.Answer);
+				const float ACY = It.Pos.Y + It.Size.Y + 32.f;
+				const float LW = P.Measure(TEXT("ANSWER"), CwType::Label).X, G2 = 18.f;
+				const float AW = FMath::Min(P.Measure(Ans, 24.f, false, true).X, IW - LW - G2);
+				const float AX0 = CX - (LW + G2 + AW) * 0.5f;
+				P.Text(TEXT("ANSWER"), AX0, FPainter::CapTop(ACY, CwType::Label), CwType::Label, CwCol::Muted);
+				P.BodyFit(Ans, AX0 + LW + G2, FPainter::CapTop(ACY, 24.f), 24.f, IW - LW - G2, CwCol::Lettuce);
+			}
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	if (!bDone)
+	{
+		if (Q.Format != EQuizFormat::TrueFalse && Q.Format != EQuizFormat::MultipleChoice)
+		{
+			const FItem It = Sh(L.Check);
+			if (G->CanSubmitQuiz())
+			{
+				PaintMenuButton(P, It, TEXT("CHECK"), It.Id == FocusId, CwType::Head);
+			}
+			else
+			{
+				// not every answer is in yet
+				P.Frame(It.Pos.X, It.Pos.Y, It.Size.X, It.Size.Y, CwCol::A(CwCol::Edge, 0.6f), FLinearColor(0.09f, 0.06f, 0.11f, 0.85f), 4.f);
+				if (It.Id == FocusId)
+				{
+					P.Ring(It.Pos.X, It.Pos.Y, It.Size.X, It.Size.Y, 7.f, 4.f, CwCol::A(CwCol::Cream, 0.5f));
+				}
+				P.Text(TEXT("CHECK"), It.Pos.X + It.Size.X * 0.5f, FPainter::CapTop(Mid(It), CwType::Head), CwType::Head,
+					CwCol::A(CwCol::Muted, 0.6f), 0.5f);
+			}
+		}
+		return;
+	}
+
+	// Checked. Right: the prize pops up beside CORRECT! and what it won. Wrong: NOT QUITE. Then why (and the line of
+	// notes it came from, when that says something new), then CONTINUE where CHECK was.
+	const float RA = EaseOut((TA - 0.06f) / 0.25f);
+	const float RW = FMath::Min(IW, CwLay::QuizTextW);
+	const float RY = L.ResultY + DY, Bottom = Sh(L.Continue).Pos.Y - 12.f;
+	const float VS = 36.f * (0.9f + 0.1f * EaseBack(TA / 0.3f));
+	if (bRight)
+	{
+		const FString Lv = O.CurrentLevel == 0 ? FString(TEXT("NEW!")) : FString::Printf(TEXT("LV %d"), O.CurrentLevel + 1);
+		const FString Prize = FString::Printf(TEXT("+ %s  %s"), *Cramwich::OfferName(O), *Lv);
+		const float Tile = CwLay::PrizeTile, TileGap = 26.f;
+		const float GW = Tile + TileGap + FMath::Max(P.Measure(TEXT("CORRECT!"), 36.f).X, P.Measure(Prize, CwType::Head).X);
+		const float GX = CX - GW * 0.5f, TCX = GX + Tile * 0.5f, TCY = RY + Tile * 0.5f;
+		// a burst of crumbs, once, from behind the prize
+		const float Burst = FMath::Clamp(TA / 0.6f, 0.f, 1.f);
+		if (Burst < 1.f)
+		{
+			for (int32 k = 0; k < 10; ++k)
+			{
+				const float Ang = FMath::DegreesToRadians(18.f + 36.f * k);
+				const float Dist = Tile * 0.4f + 78.f * EaseOut(Burst);
+				const float Sz = 4.f + 9.f * (1.f - Burst);
+				P.Box(TCX + FMath::Cos(Ang) * Dist - Sz * 0.5f, TCY + FMath::Sin(Ang) * Dist - Sz * 0.5f, Sz, Sz,
+					CwCol::A(k % 2 ? RC : CwCol::Mustard, 1.f - Burst));
+			}
+		}
+		// the prize itself, on a plate in the card's colour, popping in
+		const float TS = Tile * FMath::Max(0.f, EaseBack(TA / 0.35f));
+		if (TS > 24.f)
+		{
+			P.Frame(TCX - TS * 0.5f, TCY - TS * 0.5f, TS, TS, RC, FLinearColor(0.17f, 0.12f, 0.21f, 1.f), 4.f);
+			P.Image(IconBrush(Cramwich::OfferIcon(O)), TCX - TS * 0.38f, TCY - TS * 0.38f, TS * 0.76f, TS * 0.76f);
+		}
+		const float TX = GX + Tile + TileGap;
+		P.Text(TEXT("CORRECT!"), TX, FPainter::CapTop(TCY - 19.f, VS), VS, CwCol::A(CwCol::Lettuce, RA));
+		P.Text(Prize, TX, FPainter::CapTop(TCY + 26.f, CwType::Head), CwType::Head, CwCol::A(CwCol::Mustard, RA));
+	}
+	else
+	{
+		P.Text(TEXT("NOT QUITE"), CX, FPainter::CapTop(RY + CwLay::VerdictH * 0.5f, VS), VS, CwCol::A(CwCol::Tomato, RA), 0.5f);
+	}
+	const float LH = CwType::Body * 1.65f;
+	float EY = L.TextY + DY;
+	EY += P.ParaClip(Cramwich::ForDisplay(Q.Explanation), CX, EY, CwType::Body, RW, CwCol::A(CwCol::Cream, RA),
+		FMath::Min(L.ExLines, FMath::FloorToInt((Bottom - EY) / LH)), 1.65f, 0.5f);
+	if (L.QuoteLines > 0)
+	{
+		const float QY = EY + 6.f;
+		if (FMath::FloorToInt((Bottom - QY) / LH) >= L.QuoteLines)
+		{
+			P.ParaClip(FString::Printf(TEXT("Your notes: \"%s\""), *Cramwich::ForDisplay(Q.Quote)), CX, QY, CwType::Body, RW, CwCol::A(CwCol::Muted, RA),
+				L.QuoteLines, 1.65f, 0.5f);
+		}
+	}
+	// CONTINUE rides the panel's bottom edge as it grows, and lights up once it will work
+	FItem Cont = Sh(L.Continue);
+	Cont.Pos.Y = Y + H - L.Pad - CwLay::BtnH;
+	PaintMenuButton(P, Cont, TEXT("CONTINUE"), TA >= 0.35f, CwType::Head);
+}
+
+// ---------------------------------------------------------------- reviewer
+
+void SCramwichScreen::PaintReviewer(FPainter& P) const
+{
+	// One centred column, read top to bottom: what this is, which card asks what, what you are studying, then the one
+	// thing to do now (and the buttons that do it).
+	UCramwichGameInstance* I = GI();
+	if (!I)
+	{
+		return;
+	}
+	const FCwQuizBank& B = I->GetBank();
+	const bool bBusy = I->IsMakingQuestions();
+	const FCwQuizMakerStatus& St = I->GetMakerStatus();
+	const ECwKeyState KS = I->GetKeyState();
+	const float CX = P.VW * 0.5f, W = CwLay::RevW, H = CwLay::RevH, X = CX - W * 0.5f, Y = CwLay::RevY;
+	const float IX = X + 56.f, IW = W - 112.f, TW = FMath::Min(IW, 900.f);
+	const float BtnTop = Y + H - 44.f - CwLay::BtnH;
+	P.Box(0, 0, P.VW, 1080.f, FLinearColor(0.02f, 0.01f, 0.04f, 0.6f));
+	P.Frame(X, Y, W, H, CwCol::Crust, FLinearColor(0.08f, 0.055f, 0.1f, 0.97f), 6.f);
+
+	P.Text(TEXT("REVIEWER"), CX, FPainter::CapTop(Y + 64.f, CwType::Hero), CwType::Hero, CwCol::Mustard, 0.5f);
+	P.BodyFit(TEXT("Every card you pick asks a question from your notes. Rarer cards ask harder kinds."), CX,
+		FPainter::CapTop(Y + 126.f, CwType::Body), CwType::Body, IW, CwCol::Soft, 0.5f);
+
+	// one column per card rarity: its name in its colour, then the kind of question it asks
+	static const TCHAR* Formats[] = { TEXT("True or false"), TEXT("A, B, C or D"), TEXT("Matching"), TEXT("Enumeration"), TEXT("Identification") };
+	const float ColY = Y + 164.f, ColH = 86.f, ColGap = 16.f, ColW = (IW - 4.f * ColGap) / 5.f;
+	for (int32 r = 0; r < 5; ++r)
+	{
+		const float CXr = IX + r * (ColW + ColGap), MX = CXr + ColW * 0.5f;
+		const FLinearColor RCr = Cramwich::RarityColor((ERarity)r);
+		const bool bNone = !B.IsEmpty() && B.Count((EQuizFormat)r) == 0;
+		P.Box(CXr, ColY, ColW, ColH, FLinearColor(0.12f, 0.085f, 0.14f, 0.9f));
+		P.Box(CXr, ColY, ColW, 4.f, RCr);
+		P.TextFit(Cramwich::RarityName((ERarity)r), MX, FPainter::CapTop(ColY + 31.f, CwType::Label), CwType::Label, ColW - 16.f, RCr, 0.5f);
+		P.BodyFit(bNone ? FString(Formats[r]) + TEXT(" (none)") : FString(Formats[r]), MX, FPainter::CapTop(ColY + 62.f, CwType::Body), CwType::Body,
+			ColW - 16.f, (B.IsEmpty() || bNone) ? CwCol::Muted : CwCol::Cream, 0.5f);
+	}
+
+	// what the questions come from now
+	const float BankY = Y + 308.f;
+	if (B.IsEmpty())
+	{
+		P.Text(TEXT("NO QUESTIONS YET"), CX, FPainter::CapTop(BankY, 30.f), 30.f, CwCol::Mustard, 0.5f);
+	}
+	else
+	{
+		const FString Title = Cramwich::ForDisplay(B.Title).ToUpper();
+		P.TextFit(Title.IsEmpty() ? FString(TEXT("YOUR REVIEWER")) : Title, CX, FPainter::CapTop(BankY, 30.f), 30.f, IW, CwCol::Cream, 0.5f);
+		TArray<FString> Bits;
+		if (!B.bSample && !B.SourceFile.IsEmpty()) Bits.Add(Cramwich::ForDisplay(B.SourceFile));
+		Bits.Add(FString::Printf(TEXT("%d questions"), B.Questions.Num()));
+		// how sure the game is that Gemini read this very file; under 90% turns the line mustard
+		FLinearColor MetaC = CwCol::Muted;
+		if (!B.bSample && B.QuotesChecked > 0)
+		{
+			Bits.Add(FString::Printf(TEXT("%d of %d quotes found in your file"), B.QuotesFound, B.QuotesChecked));
+			if (B.QuotesFound * 10 < B.QuotesChecked * 9) MetaC = CwCol::Mustard;
+		}
+		P.BodyFit(FString::Join(Bits, TEXT("  ·  ")), CX, FPainter::CapTop(BankY + 40.f, CwType::Body), CwType::Body, IW, MetaC, 0.5f);
+	}
+
+	// the one thing to read now: making questions, why the last try failed, that it worked, or what to do next
+	const float SY = Y + 412.f;
+	if (bBusy)
+	{
+		static const TCHAR* Steps[] = { TEXT("READ"), TEXT("WRITE"), TEXT("CHECK") };
+		const int32 Cur = St.Stage == EQuizMakerStage::Reading ? 0 : St.Stage == EQuizMakerStage::Writing ? 1 : 2;
+		const FString Clock = Cramwich::FormatTime((float)(P.Now - St.StartedAt));
+		const float PW = 140.f, PGap = 12.f, ClockGap = 28.f, ClockW = P.Measure(TEXT("00:00"), CwType::Head).X;
+		const float GX = CX - (3.f * PW + 2.f * PGap + ClockGap + ClockW) * 0.5f;
+		for (int32 s = 0; s < 3; ++s)
+		{
+			const float PX = GX + s * (PW + PGap);
+			const bool bNow = s == Cur;
+			const FLinearColor C = s < Cur ? CwCol::Lettuce : bNow ? CwCol::Mustard : CwCol::Edge;
+			P.Box(PX, SY - 20.f, PW, 40.f, CwCol::A(C, bNow ? 0.7f + 0.3f * FMath::Sin(P.Now * 5.0) : 0.95f));
+			P.Text(Steps[s], PX + PW * 0.5f, FPainter::CapTop(SY, CwType::Label), CwType::Label, s <= Cur ? CwCol::Ink : CwCol::Soft, 0.5f, false);
+		}
+		P.Text(Clock, GX + 3.f * PW + 2.f * PGap + ClockGap, FPainter::CapTop(SY, CwType::Head), CwType::Head, CwCol::Cream);
+		FString Msg = Cramwich::ForDisplay(St.Message);
+		if (St.BytesReceived > 0)
+		{
+			Msg += FString::Printf(TEXT("  ·  %lld KB"), St.BytesReceived / 1024);
+		}
+		P.ParaClip(Msg, CX, SY + 36.f, CwType::Body, TW, CwCol::Cream, 2, 1.65f, 0.5f);
+	}
+	else
+	{
+		FString Head, Body;
+		FLinearColor HeadC = CwCol::Sky;
+		// no key is not a failure, just a step still to do
+		const bool bNoKey = !I->HasApiKey() && (I->GetReviewerError().IsEmpty() || I->GetReviewerError() == FCwQuizMaker::NoKeyMessage());
+		if (KS == ECwKeyState::Checking)
+		{
+			Head = TEXT("CHECKING YOUR KEY");
+		}
+		else if (!I->GetReviewerError().IsEmpty() && !bNoKey)
+		{
+			Head = TEXT("THAT DIDN'T WORK");
+			HeadC = CwCol::Tomato;
+			Body = I->GetReviewerError() + TEXT(" Your questions are unchanged.");
+		}
+		else if (KS == ECwKeyState::Rejected)
+		{
+			Head = TEXT("THAT KEY DIDN'T WORK");
+			HeadC = CwCol::Tomato;
+			Body = I->GetKeyMessage() + (I->HasApiKey() ? TEXT(" The key you had is still in use.") : TEXT(""));
+		}
+		else if (!I->GetReviewerNotice().IsEmpty() && !bNoKey)
+		{
+			// the line above already names the file and counts the questions
+			Head = TEXT("YOUR QUESTIONS ARE READY");
+			HeadC = CwCol::Lettuce;
+		}
+		else if (bNoKey)
+		{
+			Head = TEXT("GET A FREE GEMINI KEY");
+			HeadC = CwCol::Mustard;
+			Body = TEXT("Gemini writes your questions. Press GET KEY, copy the key Google shows you, then press PASTE KEY.");
+		}
+		else
+		{
+			Head = TEXT("UPLOAD YOUR NOTES");
+			Body = TEXT("PDF, Word, PowerPoint, .txt or .md. On a free key, Google may use what you upload, so leave out anything private.");
+		}
+		P.Text(Head, CX, FPainter::CapTop(SY, CwType::Head), CwType::Head, HeadC, 0.5f);
+		P.ParaClip(Cramwich::ForDisplay(Body), CX, SY + 30.f, CwType::Body, TW, CwCol::Cream, 3, 1.65f, 0.5f);
+	}
+
+	// the key in use, one quiet line over the buttons (none while it is being checked or questions are being made)
+	if (!bBusy && I->HasApiKey() && KS != ECwKeyState::Checking)
+	{
+		FString KeyLine = FString::Printf(TEXT("Gemini key %s"), *I->GetMaskedKey());
+		FLinearColor KeyC = CwCol::Muted;
+		if (!I->IsKeyPasted())
+		{
+			KeyLine += TEXT("  ·  from ") + I->GetKeySource();
+		}
+		if (KS == ECwKeyState::Works)
+		{
+			KeyLine += TEXT("  ·  works");
+		}
+		else if (KS == ECwKeyState::Unverified)
+		{
+			KeyLine += TEXT("  ·  not checked yet (no connection)");
+			KeyC = CwCol::Mustard;
+		}
+		P.BodyFit(KeyLine, CX, FPainter::CapTop(BtnTop - 30.f, CwType::Body), CwType::Body, IW, KeyC, 0.5f);
+	}
+
+	TArray<FItem> Items;
+	BuildItems(Items);
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		const FItem& It = Items[i];
+		const FString Label = RevLabel(It.Id, I);
+		if (It.Id == ECwItem::RevPasteKey && KS == ECwKeyState::Checking)
+		{
+			P.Frame(It.Pos.X, It.Pos.Y, It.Size.X, It.Size.Y, CwCol::A(CwCol::Edge, 0.6f), FLinearColor(0.09f, 0.06f, 0.11f, 0.85f), 4.f);
+			P.TextFit(Label, It.Pos.X + It.Size.X * 0.5f, FPainter::CapTop(It.Pos.Y + It.Size.Y * 0.5f, CwType::Head), CwType::Head,
+				It.Size.X - 60.f, CwCol::A(CwCol::Muted, 0.6f), 0.5f);
+		}
+		else
+		{
+			PaintMenuButton(P, It, Label, i == Sel, CwType::Head);
+		}
 	}
 }

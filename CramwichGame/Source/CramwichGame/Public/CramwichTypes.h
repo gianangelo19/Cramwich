@@ -12,7 +12,8 @@ enum class ECramwichState : uint8
 	LevelUp,
 	Shop,
 	Paused,
-	GameOver
+	GameOver,
+	Question   // answering the question that earns the card the player picked
 };
 
 UENUM()
