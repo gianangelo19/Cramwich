@@ -8,7 +8,7 @@
 
 You play Toast, a slice of bread stranded at the bottom of a fridge. Pickles, soda cans and burnt toast swarm you, your toothpick slashes whatever gets close, and every filling you pick becomes a weapon and a new layer on your sandwich. Before a card is yours, you answer a question from your own reviewer. Upload your notes and Google's Gemini turns them into questions; the rarer the card, the harder the question.
 
-It is a third-person run-based survival game in the spirit of Megabonk and Vampire Survivors, built in Unreal Engine 5.8 with art made in Blender. Current version: prototype 0.2.
+It is a third-person run-based survival game in the spirit of Megabonk and Vampire Survivors, built in Unreal Engine 5.8 with art made in Blender. It runs on Mac and Windows. Current version: prototype 0.2.
 
 | | |
 |---|---|
@@ -51,7 +51,7 @@ On Google's free tier, Google may use what you upload to improve its products. L
 
 ## Run it
 
-The game runs through Unreal Engine 5.8, so you need it installed (free from the [Epic Games Launcher](https://www.unrealengine.com/)). Get the code first:
+On Windows you can [download the game](#on-windows) and play it without installing anything else. Running it from the code needs Unreal Engine 5.8 (free from the [Epic Games Launcher](https://www.unrealengine.com/)). Get the code first:
 
 ```bash
 git clone https://github.com/gianangelo19/Cramwich.git
@@ -83,26 +83,36 @@ Add `-fullscreen` for full screen.
 
 ### On Windows
 
-Windows support is new and **hasn't been tested yet**. If something breaks, please [open an issue](https://github.com/gianangelo19/Cramwich/issues).
+**Download and play.** You don't need Unreal Engine or Visual Studio for this.
 
-You need Unreal Engine 5.8 (it installs to `C:\Program Files\Epic Games\UE_5.8`), and Visual Studio with the **Game development with C++** workload, in the version Epic lists for Unreal Engine 5.8.
+1. Download **`Cramwich-Windows.zip`** from the [latest release](https://github.com/gianangelo19/Cramwich/releases/latest).
+2. Right-click the zip, choose **Extract All**, and extract it anywhere, such as your Desktop. The game won't start from inside the zip.
+3. Open the `Cramwich` folder and double-click **`CramwichGame.exe`**.
+4. The game isn't signed, so the first time, Windows may say it protected your PC. Click **More info**, then **Run anyway**.
 
-Double-click **`Play Cramwich.bat`** in the `CramwichGame` folder. The first time, it builds the code, then starts the game. If Unreal is installed somewhere else, run it from Command Prompt in that folder after pointing `UE_ROOT` at Unreal, for example `set UE_ROOT=D:\Epic Games\UE_5.8` then `"Play Cramwich.bat"`. Add `-fullscreen` after it for full screen.
+The download uses your own Gemini key: it has no **SIGN IN** button, so on the **GEMINI KEY** step use **GET KEY** and **PASTE KEY** (see [Study as you play](#study-as-you-play)). It needs 64-bit Windows 10 or 11 and a graphics card with DirectX 12. Your profiles, questions and best runs are kept in `%LOCALAPPDATA%\CramwichGame\Saved\`, not in the game folder, so you can replace the folder with a newer version without losing them.
 
-After pulling code changes, rebuild from the `CramwichGame` folder:
+**Run it from the code.** You need:
+
+- Unreal Engine 5.8 or 5.9 from the Epic Games Launcher. The Windows build is tested with 5.9.
+- Visual Studio 2022 with the **Game development with C++** workload. The free Community edition works.
+
+Double-click **`Play Cramwich.bat`** in the `CramwichGame` folder. It finds Unreal where the Epic Games Launcher installed it, builds the code, and starts the game. The build takes a few minutes the first time and a few seconds after that, so code you pull is always built. If it can't find Unreal, run it from Command Prompt in that folder after pointing `UE_ROOT` at Unreal, for example `set UE_ROOT=D:\Epic Games\UE_5.8` then `"Play Cramwich.bat"`. Add `-fullscreen` after it for full screen.
+
+To build without starting the game, run this from the `CramwichGame` folder, with the path changed to your Unreal folder:
 
 ```bat
 "C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat" CramwichGameEditor Win64 Development -Project="%CD%\CramwichGame.uproject" -WaitMutex
 ```
 
-To share the game with people who don't have Unreal, make a standalone build (below).
+To make the download yourself, see the next section.
 
 ### Make a standalone app
 
 A packaged build runs without Unreal, and its players paste their own keys. For **SIGN IN** as well, set up Google sign-in (below) before packaging. Packaging takes a while the first time, because Unreal compiles the game and prepares every asset. Run it from the `CramwichGame` folder:
 
 - **Mac:** `sh Tools/package_mac.sh` makes `Packaged/Mac/Cramwich.app`. The app isn't notarized, so on another Mac, macOS blocks it the first time: open **System Settings > Privacy & Security** and click **Open Anyway**.
-- **Windows:** double-click `Tools\package_windows.bat` (it needs Visual Studio, as above). It makes `Packaged\Windows\` with `CramwichGame.exe` inside; zip that folder to share it. If Windows warns about an unknown publisher, click **More info**, then **Run anyway**.
+- **Windows:** double-click `Tools\package_windows.bat` (it needs Visual Studio, as above). It makes `Packaged\Windows\` with `CramwichGame.exe` inside, and `Packaged\Cramwich-Windows.zip` to share. Like the Mac script, it stops if a material didn't compile, since the game would look wrong. Its log is `Saved\Logs\package_windows.log`.
 
 ### Controls
 

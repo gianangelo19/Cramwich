@@ -61,7 +61,7 @@ bool Cramwich::PickReviewerFile(FString& OutPath)
 	return !OutPath.IsEmpty();
 
 #elif PLATFORM_WINDOWS
-	// Not compiled or tried on the Mac this was written on: check it on the Windows build.
+	// The game thread waits here until the player picks or cancels, as on the Mac. Checked on Windows 11.
 	WCHAR Buffer[4096] = { 0 };
 	OPENFILENAMEW Ofn = {};
 	Ofn.lStructSize = sizeof(Ofn);

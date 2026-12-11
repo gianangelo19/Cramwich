@@ -128,15 +128,15 @@ void ACramwichGameMode::ReadMarkers()
 	TArray<FVector> Corners;
 	for (TActorIterator<ATargetPoint> It(GetWorld()); It; ++It)
 	{
-		const TArray<FName>& Tags = It->Tags;
-		if (Tags.Num() < 2)
+		const TArray<FName>& MarkerTags = It->Tags;
+		if (MarkerTags.Num() < 2)
 		{
 			continue;
 		}
-		const FString Name = Tags[0].ToString();
-		const FString Prefix = Tags[1].ToString();
+		const FString Name = MarkerTags[0].ToString();
+		const FString Prefix = MarkerTags[1].ToString();
 		float R = 150.f;
-		for (const FName& T : Tags)
+		for (const FName& T : MarkerTags)
 		{
 			FString S = T.ToString();
 			if (S.StartsWith(TEXT("R=")))
